@@ -26,7 +26,7 @@ from ..config import (
 from ..models import AnalysisPlan, ColumnFlag, FlagKind, PlannerAnswer, PlanResult, TargetCheck, ToolResult
 from ..models.analysis_plan import cut_text
 from ..utils.file_handler import LoadedFile
-from ..utils.llm_client import LLMCallError, LLMRefusalError, call_llm
+from ..utils.llm_client import LLMCallError, LLMRefusalError, call_llm, json_object_text
 from ..utils.token_manager import estimate_tokens
 from .planner_context import (
     CONTEXT_TAG,
@@ -360,12 +360,6 @@ FALLBACK_RATIONALE = (
 )
 
 
-def _json_part(text: str) -> str:
-    """The JSON object in the answer, without any code fence or words around it."""
-    start, end = text.find("{"), text.rfind("}")
-    return text[start:end + 1] if start != -1 and end > start else text
-
-
 def _error_lines(exc: ValidationError) -> List[str]:
     """Short, readable lines from a validation error, for the correction prompt and the logs."""
     lines: List[str] = []
@@ -518,7 +512,7 @@ def create_plan(
             response = call_llm(SYSTEM_PROMPT, message, agent="planner", client=client)
             calls.append(response)
             try:
-                answer = PlannerAnswer.model_validate_json(_json_part(response.text), context=validation_context)
+                answer = PlannerAnswer.model_validate_json(json_object_text(response.text), context=validation_context)
                 break
             except ValidationError as exc:
                 errors = _error_lines(exc)

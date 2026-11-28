@@ -22,6 +22,8 @@ AGENT_LLM_SETTINGS = {
     "insight_generator": {"model": ANALYSIS_MODEL, "effort": "medium", "max_tokens": 16000},
     "hypothesis": {"model": ANALYSIS_MODEL, "effort": "medium", "max_tokens": 16000},
     "critic": {"model": CRITIC_MODEL, "effort": "low", "max_tokens": 16000},
+    # A short yes/no read of the finished insights, so the cheap review model is enough
+    "screener": {"model": CRITIC_MODEL, "effort": "low", "max_tokens": 16000},
 }
 # US dollars per million tokens (input, output), for the cost metric. Opus 5 is where a fallback can land.
 # Haiku's price is for prompts up to 100K tokens, far above our budgets. Check these when models change.
@@ -41,12 +43,14 @@ PLANNER_MAX_TOKENS = 14000 # whole planner input: system prompt + context (overv
 INSIGHT_GENERATOR_MAX_TOKENS = 40000 # up to 5 tool summaries + flags + plan
 CRITIC_AGENT_MAX_TOKENS = 44000 # insights + tool summaries
 HYPOTHESIS_MAX_TOKENS = 12000 # insights + plan + flags
+SCREENER_MAX_TOKENS = 12000 # checked insights + the column names they mention; more insights are screened in batches
 # Each agent's budget, so call_llm can compare the real input count from the API against it after every call
 AGENT_INPUT_BUDGETS = {
     "planner": PLANNER_MAX_TOKENS,
     "insight_generator": INSIGHT_GENERATOR_MAX_TOKENS,
     "critic": CRITIC_AGENT_MAX_TOKENS,
     "hypothesis": HYPOTHESIS_MAX_TOKENS,
+    "screener": SCREENER_MAX_TOKENS,
 }
 
 # Tool output

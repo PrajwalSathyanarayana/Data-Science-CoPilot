@@ -38,6 +38,12 @@ class LLMCutOffError(LLMCallError):
     """The answer hit max_tokens and was cut off. Callers may retry asking for a shorter answer."""
 
 
+def json_object_text(text: str) -> str:
+    """The JSON object in an answer, without any code fence or words around it."""
+    start, end = text.find("{"), text.rfind("}")
+    return text[start:end + 1] if start != -1 and end > start else text
+
+
 @lru_cache(maxsize=1)
 def _default_client() -> anthropic.Anthropic:
     # Created on first use, not at import, so importing this module never needs network or credentials.
