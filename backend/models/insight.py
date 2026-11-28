@@ -74,6 +74,19 @@ class FallbackFinding(BaseModel):
     fact_id: str
 
 
+class ScreenFlag(BaseModel):
+    """One insight the screener wants removed, and why (the reason goes to the logs, never the report)."""
+
+    number: int = Field(ge=1)
+    reason: str = ""
+
+
+class ScreenerAnswer(BaseModel):
+    """The screener's whole answer: the insights to remove. An empty list means every insight is fine."""
+
+    flagged: List[ScreenFlag]
+
+
 class InsightStats(BaseModel):
     """How the insight step went, for the metrics log."""
 

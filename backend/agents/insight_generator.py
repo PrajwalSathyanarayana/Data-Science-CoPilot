@@ -34,10 +34,11 @@ from ..models import (
 )
 from ..models.analysis_plan import cut_text
 from ..tools.visualization_analyzer import build_pair_chart
-from ..utils.llm_client import LLMCallError, LLMCutOffError, LLMRefusalError, call_llm
+from ..utils.llm_client import LLMCallError, LLMCutOffError, LLMRefusalError, call_llm, json_object_text
 from ..utils.token_manager import estimate_tokens
 from .insight_checks import DraftCheck, check_draft, to_insight
 from .insight_context import FLAGS_SOURCE, FactSheet, build_fact_sheet
+from .insight_screener import screen_insights
 from .planner_context import FLAG_KIND_LABELS, neutralise_tags
 
 logger = logging.getLogger(__name__)
@@ -185,14 +186,8 @@ def build_insight_context(run: AnalysisRun, columns: Sequence[str]) -> Tuple[str
 # Reading and checking the answer
 # ---------------------------------------------------------------------------
 
-def _json_part(text: str) -> str:
-    """The JSON object in the answer, without any code fence or words around it."""
-    start, end = text.find("{"), text.rfind("}")
-    return text[start:end + 1] if start != -1 and end > start else text
-
-
 def _parse(text: str) -> InsightAnswer:
-    return InsightAnswer.model_validate_json(_json_part(text))
+    return InsightAnswer.model_validate_json(json_object_text(text))
 
 
 def _shape_problem(exc: ValidationError) -> str:
@@ -354,8 +349,9 @@ def generate_insights(
 ) -> InsightResult:
     """Ask the insight LLM to explain the findings, check every insight, and fill in the real numbers.
 
-    Insights that fail their checks are sent back once (only those); any still failing are dropped. A refusal,
-    an API failure, an unusable answer twice, or no insight passing gives the tools' own finding lines instead.
+    Insights that fail their checks are sent back once (only those); any still failing are dropped. The ones that
+    pass are screened, and flagged ones removed. A refusal, an API failure, an unusable answer twice, or no insight
+    left gives the tools' own finding lines instead.
     """
     columns = [str(c) for c in df.columns]
     context, sheet = build_insight_context(run, columns)
@@ -403,13 +399,29 @@ def generate_insights(
         return _fallback("no AI-written insight passed the checks", sheet, calls, stats)
 
     insights = [to_insight(check, number, INSIGHT_KEY_FINDINGS) for number, check in enumerate(passed, start=1)]
+
+    # A cheap second read for text no rule can catch (instructions, adverts, off-topic); flagged ones are removed
+    screening = screen_insights(insights, columns, client)
+    calls.extend(screening.calls)
+    stats.screening = screening.status
+    if screening.flagged:
+        kept = [i for i in insights if i.number not in screening.flagged]
+        stats.screened_out = len(insights) - len(kept)
+        if not kept:
+            return _fallback("every AI-written insight was removed by the screener", sheet, calls, stats)
+        insights = [
+            i.model_copy(update={"number": n, "key_finding": n <= INSIGHT_KEY_FINDINGS})
+            for n, i in enumerate(kept, start=1)
+        ]
+
     stats.chart_links_dropped = sum(c.chart_links_dropped for c in checks.values() if c.passed)
     stats.chart_requests_dropped = sum(1 for c in checks.values() if c.passed and c.chart_request_dropped)
     stats.other_category = sum(1 for i in insights if i.category == "other")
     new_charts = _add_requested_charts(insights, run, df, stats)
 
     logger.info(
-        "Insights: %d kept of %d written (%d first try, %d fixed, %d dropped) in %d call(s)",
-        len(insights), stats.drafts, stats.first_try_valid, stats.fixed_on_retry, stats.dropped, len(calls),
+        "Insights: %d kept of %d written (%d first try, %d fixed, %d dropped, %d screened out, screening %s) in %d call(s)",
+        len(insights), stats.drafts, stats.first_try_valid, stats.fixed_on_retry, stats.dropped,
+        stats.screened_out, stats.screening, len(calls),
     )
     return InsightResult(source="llm", insights=insights, new_charts=new_charts, llm_calls=calls, stats=stats)
