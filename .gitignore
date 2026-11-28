@@ -9,3 +9,6 @@ __pycache__/
 # Generated reports hold users' uploaded data: never commit them (the empty folder is kept)
 reports/*
 !reports/.gitkeep
+
+# Measurements from analyses (sizes, timings, tokens, cost): local only
+metrics/

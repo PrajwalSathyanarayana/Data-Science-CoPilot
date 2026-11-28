@@ -7,6 +7,7 @@ never leaves a job looking like it's still running.
 """
 import logging
 import threading
+import time
 from concurrent.futures import Future, ThreadPoolExecutor, wait
 from typing import Any, Dict, List, Mapping, Optional
 
@@ -16,7 +17,8 @@ from ..agents.orchestrator import run_analysis
 from ..config import ANALYSIS_QUEUE_MAX, ANALYSIS_WORKERS, DATASET_NAME_MAX_CHARS
 from ..models import AnalyzeConfig, JobRecord
 from ..tools.notebook_generator import generate_notebook
-from .file_handler import FileLoadError, load_file
+from .file_handler import FileLoadError, LoadedFile, load_file
+from .metrics_log import MetricsLog, run_line
 from .report_store import ReportStore, new_report_id, utc_now
 
 logger = logging.getLogger(__name__)
@@ -35,8 +37,10 @@ class JobRunner:
         workers: int = ANALYSIS_WORKERS,
         queue_max: int = ANALYSIS_QUEUE_MAX,
         client: Optional[anthropic.Anthropic] = None,
+        metrics: Optional[MetricsLog] = None,
     ) -> None:
         self.store = store
+        self.metrics = metrics or MetricsLog()
         self.queue_max = queue_max
         self.client = client  # None = the real Claude client; tests pass a fake
         self._pool = ThreadPoolExecutor(max_workers=workers, thread_name_prefix="analysis")
@@ -61,7 +65,7 @@ class JobRunner:
                 owner=owner,
             )
             self.store.save_job(job)
-            future = self._pool.submit(self._run, job, file_bytes, filename, config)
+            future = self._pool.submit(self._run, job, file_bytes, filename, config, time.perf_counter())
             self._active[job.report_id] = future
             future.add_done_callback(lambda _, report_id=job.report_id: self._finished(report_id))
         logger.info("Queued job %s (%d bytes)", job.report_id, len(file_bytes))
@@ -76,8 +80,15 @@ class JobRunner:
             setattr(job, name, value)
         self.store.save_job(job)
 
-    def _run(self, job: JobRecord, file_bytes: bytes, filename: str, config: AnalyzeConfig) -> None:
-        """One analysis from start to finish. Never raises: every problem ends as a failed job with a safe message."""
+    def _run(self, job: JobRecord, file_bytes: bytes, filename: str, config: AnalyzeConfig, queued_at: float) -> None:
+        """One analysis from start to finish. Never raises: every problem ends as a failed job with a safe message.
+
+        Whatever happens, one line of measurements is written to the metrics log at the end.
+        """
+        started = time.perf_counter()
+        loaded: Optional[LoadedFile] = None
+        run = None
+        failure: Optional[str] = None
         try:
             self._update(job, status="running", step="reading the file")
             loaded = load_file(file_bytes, filename, unit_choices=config.units or None)
@@ -103,17 +114,33 @@ class JobRunner:
             logger.info("Job %s done in %d ms", job.report_id, run.step_timings_ms.get("total", 0))
         except FileLoadError as exc:
             # The loader's messages are written for users ("The file has no data rows")
+            failure = "file_unreadable"
             self._fail(job, str(exc))
         except ValueError as exc:
             # The only ValueError the analysis raises on purpose is an unknown target column
             if "target_column" in str(exc):
+                failure = "unknown_target"
                 self._fail(job, f"The target column '{config.target_column}' is not in this file.")
             else:
+                failure = "unexpected"
                 logger.exception("Job %s failed", job.report_id)
                 self._fail(job, UNEXPECTED_ERROR)
         except Exception:
+            failure = "unexpected"
             logger.exception("Job %s failed", job.report_id)
             self._fail(job, UNEXPECTED_ERROR)
+        finally:
+            self.metrics.write(run_line(
+                job,
+                file_type=filename.rsplit(".", 1)[-1].lower(),
+                file_bytes=len(file_bytes),
+                queue_wait_ms=int((started - queued_at) * 1000),
+                job_ms=int((time.perf_counter() - started) * 1000),
+                run=run,
+                rows=loaded.df.shape[0] if loaded is not None else None,
+                columns=loaded.df.shape[1] if loaded is not None else None,
+                failure=failure,
+            ))
 
     def _fail(self, job: JobRecord, message: str) -> None:
         logger.warning("Job %s failed: %s", job.report_id, message)

@@ -23,6 +23,13 @@ AGENT_LLM_SETTINGS = {
     "hypothesis": {"model": ANALYSIS_MODEL, "effort": "medium", "max_tokens": 16000},
     "critic": {"model": CRITIC_MODEL, "effort": "low", "max_tokens": 16000},
 }
+# US dollars per million tokens (input, output), for the cost metric. Opus 5 is where a fallback can land.
+# Haiku's price is for prompts up to 100K tokens, far above our budgets. Check these when models change.
+MODEL_PRICES_PER_MILLION = {
+    "claude-opus-5-5": (4.00, 20.00),
+    "claude-opus-5": (5.00, 25.00),
+    "claude-haiku-5-5": (0.10, 0.50),
+}
 LLM_MAX_RETRIES = 3 # SDK retries rate limits, server errors and network errors with backoff
 LLM_TIMEOUT_SECONDS = 120.0 # per attempt
 
@@ -171,5 +178,7 @@ CSV_SNIFF_BYTES = 65536 # how much of a CSV is inspected to detect its separator
 ENCODING_SAMPLE_BYTES = 100000 # how much of a non-UTF-8 file is scanned to guess its encoding
 
 REPORTS_DIR = os.path.join(os.path.dirname(os.path.dirname(__file__)), "reports")
+# One line per analysis with sizes, timings, tokens and cost - never any data from the upload or its file name
+METRICS_LOG_PATH = os.getenv("METRICS_LOG_PATH", default=os.path.join(os.path.dirname(os.path.dirname(__file__)), "metrics", "runs.jsonl"))
 ALLOWED_ORIGINS = os.getenv("ALLOWED_ORIGINS", default = "http://localhost:8501").split(',')
 
