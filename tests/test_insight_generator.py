@@ -51,6 +51,11 @@ def good_drafts(fact):
     ]
 
 
+def clean():
+    """The screener's answer when nothing should be removed."""
+    return answer(flagged=[])
+
+
 def bad_draft():
     return {"category": "data_quality", "headline": "93% of orders have no loyalty points", "detail": "No tags here."}
 
@@ -61,7 +66,7 @@ def bad_draft():
 
 def test_prompt_holds_plan_columns_charts_and_tagged_facts(shop):
     run, df, _, fact = shop
-    client = ScriptedClient([answer(insights=good_drafts(fact))])
+    client = ScriptedClient([answer(insights=good_drafts(fact)), clean()])
     generate_insights(run, df, client=client)
     message = client.user_message(0)
     assert message.startswith("<insight_context>") and message.rstrip().endswith("</insight_context>")
@@ -80,7 +85,7 @@ def test_flags_are_tagged_facts_too(shop):
 
 def test_no_example_rows_reach_the_prompt(shop):
     run, df, _, fact = shop
-    client = ScriptedClient([answer(insights=good_drafts(fact))])
+    client = ScriptedClient([answer(insights=good_drafts(fact)), clean()])
     generate_insights(run, df, client=client)
     # notes holds free text in every row; only the inspector's description of the column may appear
     a_note = str(df["notes"].iloc[5])
@@ -93,20 +98,21 @@ def test_no_example_rows_reach_the_prompt(shop):
 
 def test_good_answer_gives_checked_insights_with_real_numbers(shop):
     run, df, _, fact = shop
-    result = generate_insights(run, df, client=ScriptedClient([answer(insights=good_drafts(fact))]))
+    result = generate_insights(run, df, client=ScriptedClient([answer(insights=good_drafts(fact)), clean()]))
     assert result.source == "llm"
     assert [i.number for i in result.insights] == [1, 2, 3]
     assert result.insights[0].detail == "delivery_days & rating: Pearson -0.72, Spearman -0.72."
     assert result.insights[1].headline == "North orders average 116.8, South orders 37.22."
     assert all(i.key_finding for i in result.insights)
     assert result.stats.first_try_valid == 3 and result.stats.dropped == 0
-    assert len(result.llm_calls) == 1
+    assert [c.agent for c in result.llm_calls] == ["insight_generator", "screener"]
+    assert result.stats.screening == "done" and result.stats.screened_out == 0
 
 
 def test_only_the_first_insights_up_to_the_limit_are_kept(shop):
     run, df, _, fact = shop
     many = (good_drafts(fact) * 11)[:INSIGHT_MAX + 2]
-    result = generate_insights(run, df, client=ScriptedClient([answer(insights=many)]))
+    result = generate_insights(run, df, client=ScriptedClient([answer(insights=many), clean()]))
     assert len(result.insights) == INSIGHT_MAX
     assert result.stats.over_limit == 2
     assert [i.key_finding for i in result.insights[:4]] == [True, True, True, False]
@@ -116,7 +122,7 @@ def test_other_category_is_counted(shop):
     run, df, _, fact = shop
     drafts = good_drafts(fact)
     drafts[2]["category"] = "other"
-    result = generate_insights(run, df, client=ScriptedClient([answer(insights=drafts)]))
+    result = generate_insights(run, df, client=ScriptedClient([answer(insights=drafts), clean()]))
     assert result.stats.other_category == 1
 
 
@@ -129,7 +135,7 @@ def test_rejected_insight_is_sent_back_alone_and_fixed(shop):
     drafts = good_drafts(fact)
     first = [drafts[0], bad_draft(), drafts[1]]
     fix = {**drafts[2], "number": 2}
-    client = ScriptedClient([answer(insights=first), answer(insights=[fix])])
+    client = ScriptedClient([answer(insights=first), answer(insights=[fix]), clean()])
     result = generate_insights(run, df, client=client)
     retry = client.user_message(1)
     assert "Insight 2:" in retry and "Insight 1:" not in retry and "Insight 3:" not in retry
@@ -142,7 +148,7 @@ def test_insight_still_failing_after_the_retry_is_dropped(shop):
     run, df, _, fact = shop
     drafts = good_drafts(fact)
     client = ScriptedClient([answer(insights=[drafts[0], bad_draft(), drafts[1]]),
-                             answer(insights=[{**bad_draft(), "number": 2}])])
+                             answer(insights=[{**bad_draft(), "number": 2}]), clean()])
     result = generate_insights(run, df, client=client)
     assert [i.number for i in result.insights] == [1, 2]  # renumbered without a gap
     assert result.stats.dropped == 1
@@ -152,7 +158,7 @@ def test_failed_retry_call_keeps_the_insights_that_passed(shop):
     run, df, _, fact = shop
     drafts = good_drafts(fact)
     error = anthropic.InternalServerError("overloaded", response=httpx2.Response(529, request=API_REQUEST), body=None)
-    result = generate_insights(run, df, client=ScriptedClient([answer(insights=[drafts[0], bad_draft()]), error]))
+    result = generate_insights(run, df, client=ScriptedClient([answer(insights=[drafts[0], bad_draft()]), error, clean()]))
     assert result.source == "llm"
     assert len(result.insights) == 1 and result.stats.dropped == 1
 
@@ -161,10 +167,41 @@ def test_fix_for_an_insight_that_was_not_rejected_is_ignored(shop):
     run, df, _, fact = shop
     drafts = good_drafts(fact)
     sneaky = {**drafts[2], "number": 1, "headline": "Replaced a good insight."}
-    client = ScriptedClient([answer(insights=[drafts[0], bad_draft()]), answer(insights=[sneaky])])
+    client = ScriptedClient([answer(insights=[drafts[0], bad_draft()]), answer(insights=[sneaky]), clean()])
     result = generate_insights(run, df, client=client)
     assert result.insights[0].headline == "Orders that take longer to arrive get lower ratings."
     assert result.stats.dropped == 1
+
+
+# ---------------------------------------------------------------------------
+# Screening
+# ---------------------------------------------------------------------------
+
+def test_screened_out_insight_is_removed_and_the_rest_renumbered(shop):
+    run, df, _, fact = shop
+    client = ScriptedClient([answer(insights=good_drafts(fact)), answer(flagged=[{"number": 1, "reason": "advert"}])])
+    result = generate_insights(run, df, client=client)
+    assert [i.number for i in result.insights] == [1, 2]
+    assert result.insights[0].headline.startswith("North orders average")
+    assert result.stats.screened_out == 1 and result.stats.screening == "done"
+    assert client.user_message(1).startswith("<insights_to_screen>")
+
+
+def test_failed_screening_keeps_the_insights(shop):
+    run, df, _, fact = shop
+    error = anthropic.InternalServerError("overloaded", response=httpx2.Response(529, request=API_REQUEST), body=None)
+    result = generate_insights(run, df, client=ScriptedClient([answer(insights=good_drafts(fact)), error]))
+    assert result.source == "llm" and len(result.insights) == 3
+    assert result.stats.screening == "skipped" and result.stats.screened_out == 0
+
+
+def test_every_insight_screened_out_falls_back(shop):
+    run, df, _, fact = shop
+    flagged = [{"number": n, "reason": "off topic"} for n in (1, 2, 3)]
+    result = generate_insights(run, df, client=ScriptedClient([answer(insights=good_drafts(fact)), answer(flagged=flagged)]))
+    assert result.source == "fallback"
+    assert result.fallback_reason == "every AI-written insight was removed by the screener"
+    assert result.stats.screened_out == 3 and result.fallback_findings
 
 
 # ---------------------------------------------------------------------------
@@ -173,7 +210,7 @@ def test_fix_for_an_insight_that_was_not_rejected_is_ignored(shop):
 
 def test_answer_that_is_not_json_gets_one_retry(shop):
     run, df, _, fact = shop
-    client = ScriptedClient([make_response("Here are some thoughts."), answer(insights=good_drafts(fact))])
+    client = ScriptedClient([make_response("Here are some thoughts."), answer(insights=good_drafts(fact)), clean()])
     result = generate_insights(run, df, client=client)
     assert result.source == "llm"
     assert "could not be used" in client.user_message(1)
@@ -181,7 +218,7 @@ def test_answer_that_is_not_json_gets_one_retry(shop):
 
 def test_cut_off_answer_is_retried_asking_for_shorter_insights(shop):
     run, df, _, fact = shop
-    client = ScriptedClient([make_response('{"insights": [', stop_reason="max_tokens"), answer(insights=good_drafts(fact))])
+    client = ScriptedClient([make_response('{"insights": [', stop_reason="max_tokens"), answer(insights=good_drafts(fact)), clean()])
     result = generate_insights(run, df, client=client)
     assert result.source == "llm"
     assert "cut off" in client.user_message(1)
@@ -258,7 +295,7 @@ def test_chart_requests_link_existing_charts_build_new_ones_and_drop_unmeasured_
     drafts[0]["chart_request"] = ["payment_method", "customer_segment"]  # already charted (rel_6)
     drafts[1]["chart_request"] = ["customer_segment", "rating"]  # measured, not charted
     drafts[2]["chart_request"] = ["order_id", "rating"]  # an ID: never measured
-    result = generate_insights(run, df, client=ScriptedClient([answer(insights=drafts)]))
+    result = generate_insights(run, df, client=ScriptedClient([answer(insights=drafts), clean()]))
     assert "rel_6" in result.insights[0].charts
     assert [c["id"] for c in result.new_charts] == ["req_1"]
     assert "req_1" in result.insights[1].charts

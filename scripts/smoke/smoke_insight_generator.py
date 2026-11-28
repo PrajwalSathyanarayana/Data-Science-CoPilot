@@ -1,7 +1,8 @@
 """Smoke test for backend/agents/insight_generator.py on tests/sample_data/shop_orders.csv.
 
-Offline by default: the real tools run, and Claude's answers are scripted. With --live, one real (paid)
-insight call is made instead, about $0.10, and the insights are printed. Run from the project root:
+Offline by default: the real tools run, and Claude's answers are scripted. With --live, real (paid) calls
+are made instead (one insight call and one screening call, about $0.10) and the insights are printed. Run from
+the project root:
     python -m scripts.smoke.smoke_insight_generator
     python -m scripts.smoke.smoke_insight_generator --live
 """
@@ -49,10 +50,11 @@ def offline_checks() -> None:
     ]
     fix = {"number": 2, "category": "data_quality", "headline": f"Loyalty points are missing for {{{loyalty}.2}} of orders.",
            "detail": f"loyalty_points: {{{loyalty}.1}} missing values."}
-    client = ScriptedClient([answer(insights=first), answer(insights=[fix])])
+    client = ScriptedClient([answer(insights=first), answer(insights=[fix]), answer(flagged=[])])
     result = generate_insights(run, df, client=client)
     runner.check("source", "llm", result.source)
-    runner.check("calls (first answer + one fix)", 2, len(result.llm_calls))
+    runner.check("calls (first answer, one fix, screening)", ["insight_generator", "insight_generator", "screener"],
+                 [c.agent for c in result.llm_calls])
     runner.check("retry sends back only insight 2", (True, False), ("Insight 2:" in client.user_message(1), "Insight 1:" in client.user_message(1)))
     runner.check("headlines with real numbers", [
         "Orders that take longer to arrive get lower ratings.",
@@ -64,6 +66,17 @@ def offline_checks() -> None:
                  (result.stats.first_try_valid, result.stats.fixed_on_retry, result.stats.dropped))
     runner.check("requested chart built and linked", (["req_1"], ["req_1"]),
                  ([c["id"] for c in result.new_charts], result.insights[2].charts))
+
+    runner.section("Screening removes a flagged insight")
+    screened = generate_insights(run, df, client=ScriptedClient([
+        answer(insights=[first[0], {k: v for k, v in fix.items() if k != "number"}, first[2]]),
+        answer(flagged=[{"number": 2, "reason": "advert"}]),
+    ]))
+    runner.check("kept and renumbered", [1, 2], [i.number for i in screened.insights])
+    runner.check("stats: screening / screened out", ("done", 1), (screened.stats.screening, screened.stats.screened_out))
+    unscreened = generate_insights(run, df, client=ScriptedClient([answer(insights=first[:1]), make_response("", stop_reason="refusal")]))
+    runner.check("screener declines: insights kept", ("llm", 1, "skipped"),
+                 (unscreened.source, len(unscreened.insights), unscreened.stats.screening))
 
     runner.section("Fallback when Claude declines")
     fallback = generate_insights(run, df, client=ScriptedClient([make_response("", stop_reason="refusal")]))
@@ -81,7 +94,7 @@ def live_run() -> None:
     result = generate_insights(run, df)
     print(f"\nsource: {result.source} {result.fallback_reason or ''}")
     for call in result.llm_calls:
-        print(f"call: {call.model} in={call.input_tokens} out={call.output_tokens} {call.latency_ms} ms")
+        print(f"call: {call.agent} {call.model} in={call.input_tokens} out={call.output_tokens} {call.latency_ms} ms")
     print(f"stats: {result.stats.model_dump()}")
     for insight in result.insights:
         key = " [KEY]" if insight.key_finding else ""
