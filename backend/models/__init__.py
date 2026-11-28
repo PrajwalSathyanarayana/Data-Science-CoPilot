@@ -5,6 +5,16 @@ from .column_flag import ColumnFlag, FlagKind
 from .llm_response import LLMResponse
 from .analysis_run import AnalysisRun
 from .analyze_request import AnalyzeConfig, JobRecord, JobStatus
+from .insight import (
+    CATEGORY_LABELS,
+    FallbackFinding,
+    Insight,
+    InsightAnswer,
+    InsightCategory,
+    InsightDraft,
+    InsightResult,
+    InsightStats,
+)
 
 __all__ = [
     "ToolResult",
@@ -21,4 +31,12 @@ __all__ = [
     "AnalyzeConfig",
     "JobRecord",
     "JobStatus",
+    "CATEGORY_LABELS",
+    "FallbackFinding",
+    "Insight",
+    "InsightAnswer",
+    "InsightCategory",
+    "InsightDraft",
+    "InsightResult",
+    "InsightStats",
 ]

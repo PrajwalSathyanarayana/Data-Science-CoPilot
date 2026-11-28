@@ -154,6 +154,14 @@ PLANNER_RETRY_ERRORS_SHOWN = 5 # most validation errors listed in the correction
 PROMPT_CELL_MAX_CHARS = 30 # example-row cells are cut to this length in prompts (long text, injection attempts)
 PROMPT_COLUMN_NAME_MAX_CHARS = 60 # column names are cut to this length where the planner context lists them
 
+# Insight generator. The LLM writes one insight per distinct finding; these are safety limits, never targets
+INSIGHT_MAX = 30 # most insights kept (the most important come first); about 4,500 output tokens, far inside max_tokens
+INSIGHT_KEY_FINDINGS = 3 # the first (most important) insights shown in the "Key findings" box
+INSIGHT_HEADLINE_MAX_CHARS = 160 # plain headline, after the numbers are filled in
+INSIGHT_DETAIL_MAX_CHARS = 400 # technical detail, after the numbers are filled in
+INSIGHT_CHARTS_MAX = 3 # existing charts linked to one insight
+INSIGHT_CHART_REQUESTS_MAX = 5 # new charts the LLM may ask for in one report (each is a column pair)
+
 
 ALLOWED_FILE_TYPE = ['csv', 'xlsx', 'xls']
 
