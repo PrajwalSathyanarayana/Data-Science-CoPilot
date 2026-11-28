@@ -15,7 +15,9 @@ from backend.agents.orchestrator import run_analysis
 from backend.app import create_app
 from backend.models import AnalyzeConfig, JobRecord
 from backend.utils.file_handler import load_file
+from backend.models import LLMResponse
 from backend.utils.job_runner import UNEXPECTED_ERROR, JobRunner, ServerBusyError
+from backend.utils.metrics_log import MetricsLog, call_cost_usd
 from backend.utils.report_store import INTERRUPTED_MESSAGE, ReportStore, is_report_id, new_report_id, utc_now
 from backend.utils.signed_links import check_link, signed_link
 from backend.utils.upload_limit import UploadSizeLimit
@@ -35,8 +37,13 @@ def store(tmp_path):
     return ReportStore(str(tmp_path))
 
 
+def metrics_for(store):
+    return MetricsLog(os.path.join(store.root, "metrics", "runs.jsonl"))
+
+
 def make_client(store, answers=1, max_upload_bytes=None, queue_max=10):
-    runner = JobRunner(store, client=ScriptedClient([answer(**WEATHER_ANSWER)] * answers), queue_max=queue_max)
+    client = ScriptedClient([answer(**WEATHER_ANSWER)] * answers)
+    runner = JobRunner(store, client=client, queue_max=queue_max, metrics=metrics_for(store))
     kwargs = {} if max_upload_bytes is None else {"max_upload_bytes": max_upload_bytes}
     return TestClient(create_app(store, runner, **kwargs)), runner
 
@@ -288,7 +295,7 @@ def test_mixed_type_columns_are_saved_as_text(store):
 
 
 def test_runner_refuses_when_full(store):
-    runner = JobRunner(store, queue_max=0)
+    runner = JobRunner(store, queue_max=0, metrics=metrics_for(store))
     with pytest.raises(ServerBusyError):
         runner.submit(WEATHER, "w.csv", AnalyzeConfig())
     runner.shutdown()
@@ -298,3 +305,57 @@ def test_progress_names_each_step():
     steps = []
     run_analysis(load_file(WEATHER, "w.csv"), client=ScriptedClient([answer(**WEATHER_ANSWER)]), progress=steps.append)
     assert steps == ["looking at the data", "planning the analysis", "running the analysis tools", "drawing the charts"]
+
+
+# --- metrics log ---
+
+def test_each_finished_job_writes_one_metrics_line(store):
+    client, runner = make_client(store)
+    with client:
+        report_id = upload(client).json()["report_id"]
+        finished_status(client, runner, report_id)
+    (line,) = metrics_for(store).read()
+    assert (line["report_id"], line["status"], line["failure"]) == (report_id, "done", None)
+    assert line["file"] == {"type": "csv", "bytes": len(WEATHER), "rows": 340, "columns": 5}
+    assert line["llm"]["calls"] == 1 and line["llm"]["input_tokens"] == 900  # the fake client's usage numbers
+    assert line["llm"]["cost_usd"] == round((900 * 4 + 400 * 20) / 1_000_000, 6)
+    assert line["planner"]["source"] == "planner" and line["planner"]["valid_first_try"] is True
+    assert line["tools"] == {"ran": 6, "failed": [], "finished_early": False}
+    assert 0 < line["tokens_est"]["summaries"] < line["tokens_est"]["payloads"]
+    assert {"planner", "total"} <= set(line["step_timings_ms"])
+
+
+def test_metrics_line_holds_no_file_name_or_column_names(store):
+    client, runner = make_client(store)
+    with client:
+        report_id = upload(client, name="secret_customers.csv").json()["report_id"]
+        finished_status(client, runner, report_id)
+    text = json.dumps(metrics_for(store).read())
+    assert "secret_customers" not in text
+    assert not any(name in text for name in ("storm_warning", "rainfall_mm", "observed_on"))
+
+
+def test_failed_jobs_are_logged_with_the_kind_of_failure(store):
+    client, runner = make_client(store, answers=0)
+    with client:
+        upload(client, data=b"only,a,header\n")
+        runner.wait_idle(60)
+        upload(client, config={"target_column": "nope"})
+        runner.wait_idle(60)
+    lines = metrics_for(store).read()
+    assert [(l["status"], l["failure"]) for l in lines] == [("failed", "file_unreadable"), ("failed", "unknown_target")]
+    assert lines[0]["file"]["rows"] is None and lines[1]["file"]["rows"] == 340
+    assert "llm" not in lines[0]
+
+
+def test_cost_uses_the_answering_models_price():
+    call = LLMResponse(text="", agent="planner", model="claude-opus-5-5", stop_reason="end_turn",
+                       input_tokens=1259, output_tokens=547, latency_ms=6449)
+    assert call_cost_usd(call) == pytest.approx(0.015976)  # the first live planner call
+    assert call_cost_usd(call.model_copy(update={"model": "claude-unknown"})) is None
+
+
+def test_a_failed_metrics_write_never_fails_the_job(tmp_path):
+    blocked = tmp_path / "a_file"
+    blocked.write_text("x")
+    MetricsLog(str(blocked / "runs.jsonl")).write({"report_id": "x"})  # its folder is a file: logged, not raised

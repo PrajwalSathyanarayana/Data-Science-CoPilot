@@ -15,6 +15,7 @@ from fastapi.testclient import TestClient
 
 from backend.app import create_app
 from backend.utils.job_runner import JobRunner
+from backend.utils.metrics_log import MetricsLog
 from backend.utils.report_store import ReportStore
 from backend.utils.signed_links import signed_link
 from scripts.smoke.common import SmokeRunner
@@ -59,7 +60,7 @@ def main() -> None:
     store = ReportStore(tempfile.mkdtemp())
     # The fake planner answers weather, then refuses for the other files (they still get a full fallback report)
     fake = ScriptedClient([answer(**WEATHER_ANSWER)] + [make_response("", stop_reason="refusal")] * 3)
-    jobs = JobRunner(store, client=fake)
+    jobs = JobRunner(store, client=fake, metrics=MetricsLog(os.path.join(store.root, "metrics", "runs.jsonl")))
     app = create_app(store, jobs, max_upload_bytes=50 * 1024 * 1024)
 
     with TestClient(app) as client:
