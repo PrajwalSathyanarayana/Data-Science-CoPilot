@@ -34,6 +34,10 @@ class LLMRefusalError(LLMCallError):
     """The model (and any fallback model) declined the request. Callers decide whether to skip or fail."""
 
 
+class LLMCutOffError(LLMCallError):
+    """The answer hit max_tokens and was cut off. Callers may retry asking for a shorter answer."""
+
+
 @lru_cache(maxsize=1)
 def _default_client() -> anthropic.Anthropic:
     # Created on first use, not at import, so importing this module never needs network or credentials.
@@ -93,7 +97,7 @@ def call_llm(
         category = getattr(response.stop_details, "category", None)
         raise LLMRefusalError(f"[{agent}] {model} declined the request (category: {category})")
     if response.stop_reason == "max_tokens":
-        raise LLMCallError(
+        raise LLMCutOffError(
             f"[{agent}] answer was cut off at max_tokens={settings['max_tokens']}; raise it in AGENT_LLM_SETTINGS"
         )
 

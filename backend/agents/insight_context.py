@@ -18,12 +18,15 @@ from .planner_context import neutralise_tags
 
 logger = logging.getLogger(__name__)
 
-# One letter per tool whose summary holds facts. The chart list is sent separately, so it has no letter
+# One letter per tool whose summary holds facts. The chart list is sent separately, so it has no letter.
+# "column_flags" is the "Copilot noticed" list from column detection, given to the sheet like a tool summary
+FLAGS_SOURCE = "column_flags"
 FACT_TOOL_LETTERS = {
     "dataset_inspector": "D",
     "missing_value_analyzer": "M",
     "outlier_analyzer": "O",
     "correlation_analyzer": "C",
+    FLAGS_SOURCE: "F",
 }
 
 # A number as the tools write it: -0.72, 5,150, 93.3%, 116.8. Digits that are part of a name (q1_sales, rel_4)

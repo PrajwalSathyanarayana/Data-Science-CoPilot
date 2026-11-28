@@ -235,6 +235,23 @@ def _relationship_chart(df: pd.DataFrame, pair: Dict[str, Any], outliers: Mappin
     return chart
 
 
+def build_pair_chart(
+    df: pd.DataFrame, correlation: Mapping[str, Any], outliers: Mapping[str, Any], columns: Sequence[str], chart_id: str,
+) -> Optional[Dict[str, Any]]:
+    """A chart for one column pair, built from the correlation tool's measurement of it.
+
+    Used when the insight generator asks for a chart the report doesn't have. Returns None when the tool
+    didn't measure the pair (an ID, free text, too few shared rows), since there is nothing to draw from.
+    """
+    wanted = {str(c) for c in columns}
+    pair = next((p for p in correlation.get("pairs", []) if {str(c) for c in p["columns"]} == wanted), None)
+    if pair is None or len(wanted) != 2:
+        return None
+    chart = _relationship_chart(df, pair, outliers)
+    chart["id"] = chart_id
+    return to_json_safe(chart)
+
+
 # --- outlier charts ---
 
 def _box_chart(df: pd.DataFrame, column: Dict[str, Any]) -> Dict[str, Any]:
