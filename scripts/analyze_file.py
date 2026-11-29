@@ -78,6 +78,11 @@ def main() -> None:
             print("\nInsights")
             print(f"  source: {insights['source']}" + (f" ({insights['fallback_reason']})" if insights["fallback_reason"] else ""))
             print(f"  stats: {insights['stats']}")
+            critic = result.get("critic") or {}
+            print(f"  review: {critic.get('status')}, note shown: {critic.get('show_note')}, stats: {critic.get('stats')}")
+            for change in critic.get("changes", []):
+                print(f"    round {change['round']}, insight {change['number']}: {change['problem']} -> {change['outcome']}"
+                      f" ({change['reason']})")
             for item in insights["insights"]:
                 key = " [KEY]" if item["key_finding"] else ""
                 print(f"  {item['number']}. [{item['category']}]{key} {item['headline']}")

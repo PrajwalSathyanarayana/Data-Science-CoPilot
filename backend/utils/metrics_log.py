@@ -91,6 +91,11 @@ def run_line(
                 "fallback_findings": len(run.insights.fallback_findings),
                 **run.insights.stats.model_dump(),
             },
+            "critic": None if run.critic is None else {
+                "status": run.critic.status,
+                "show_note": run.critic.show_note,
+                **run.critic.stats.model_dump(),
+            },
             # What the LLM gets (summaries) vs the full results, in estimated tokens: the compression metric
             "tokens_est": {"summaries": summaries, "payloads": payloads},
         })

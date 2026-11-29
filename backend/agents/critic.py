@@ -25,7 +25,8 @@ from ..utils.llm_client import LLMCallError, call_llm, json_object_text
 from ..utils.token_manager import estimate_tokens
 from .critic_checks import decide, needs_note, read_reviews, remove_repeats, renumber
 from .insight_context import FactSheet
-from .insight_generator import build_insight_context, plan_section
+from .insight_generator import build_insight_context, fallback_findings, plan_section
+from .insight_screener import screen_insights
 from .planner_context import neutralise_tags
 
 logger = logging.getLogger(__name__)
@@ -225,6 +226,7 @@ def critique_insights(
     stats.reworded = sum(1 for n in kept_numbers if any(c.number == n and c.outcome == "reworded" for c in result.changes))
 
     result.insights = renumber(kept, INSIGHT_KEY_FINDINGS)
+    result.from_numbers = [i.number for i in kept]
     result.show_note = needs_note(still_unclear, len(result.insights))
     result.status = "done"
     logger.info(
@@ -233,3 +235,52 @@ def critique_insights(
         len(result.llm_calls),
     )
     return result
+
+
+# ---------------------------------------------------------------------------
+# Applying the review to a run
+# ---------------------------------------------------------------------------
+
+REMOVED_BY_REVIEW = "every AI-written insight was removed by the review"
+
+
+def review_run_insights(run: AnalysisRun, df: pd.DataFrame, client: Optional[anthropic.Anthropic] = None) -> None:
+    """Review the run's insights and put the result on the run: `run.critic`, and the reviewed list in its place.
+
+    Only AI-written insights are reviewed; the tools' own lines (the fallback) are left alone. Reworded insights
+    are screened again, since their wording is new. If the review removed every insight, the report gets the
+    tools' own lines instead, like any other insight failure.
+    """
+    if run.insights is None or run.insights.source != "llm" or not run.insights.insights:
+        run.critic = CriticResult(status="not_run")
+        return
+    result = critique_insights(run, df, run.insights.insights, client=client)
+
+    # Screen the reworded insights again: their wording is new
+    reworded = {c.number for c in result.changes if c.outcome == "reworded"}
+    new_text = [i for i, before in zip(result.insights, result.from_numbers) if before in reworded]
+    if result.status == "done" and new_text:
+        screening = screen_insights(new_text, [str(c) for c in df.columns], client)
+        result.llm_calls.extend(screening.calls)
+        if screening.flagged:
+            pairs = [(i, n) for i, n in zip(result.insights, result.from_numbers) if i.number not in screening.flagged]
+            result.stats.screened_out = len(result.insights) - len(pairs)
+            result.stats.removed += result.stats.screened_out
+            result.insights = renumber([i for i, _ in pairs], INSIGHT_KEY_FINDINGS)
+            result.from_numbers = [n for _, n in pairs]
+            result.show_note = needs_note(result.stats.kept_unclear, len(result.insights))
+
+    run.critic = result
+    if result.status != "done":
+        return
+    if result.insights:
+        run.insights = run.insights.model_copy(update={"insights": result.insights})
+        return
+    columns = [str(c) for c in df.columns]
+    _, sheet = build_insight_context(run, columns)
+    logger.warning("Insight fallback: %s", REMOVED_BY_REVIEW)
+    run.insights = run.insights.model_copy(update={
+        "source": "fallback", "fallback_reason": REMOVED_BY_REVIEW, "insights": [],
+        "fallback_findings": fallback_findings(sheet),
+    })
+

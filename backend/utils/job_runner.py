@@ -13,10 +13,11 @@ from typing import Any, Dict, List, Mapping, Optional
 
 import anthropic
 
+from ..agents.critic import review_run_insights
 from ..agents.insight_generator import generate_insights
 from ..agents.orchestrator import run_analysis
 from ..config import ANALYSIS_QUEUE_MAX, ANALYSIS_WORKERS, DATASET_NAME_MAX_CHARS
-from ..models import AnalysisRun, AnalyzeConfig, InsightResult, JobRecord
+from ..models import AnalysisRun, AnalyzeConfig, CriticResult, InsightResult, JobRecord
 from ..tools.notebook_generator import generate_notebook
 from .file_handler import FileLoadError, LoadedFile, load_file
 from .metrics_log import MetricsLog, run_line
@@ -104,6 +105,8 @@ class JobRunner:
 
             self._update(job, step="writing insights")
             self._add_insights(job, run, loaded)
+            self._update(job, step="checking the findings")
+            self._review_insights(job, run, loaded)
 
             self._update(job, step="writing the notebook")
             payloads: Mapping[str, Mapping[str, Any]] = {r.tool_name: r.payload for r in run.tool_results if r.success}
@@ -163,6 +166,19 @@ class JobRunner:
             charts.payload.setdefault("charts", []).extend(result.new_charts)
         run.insights = result
         run.step_timings_ms["insights"] = round((time.perf_counter() - started) * 1000)
+
+    def _review_insights(self, job: JobRecord, run: AnalysisRun, loaded: LoadedFile) -> None:
+        """Review the insights' wording. The review keeps them unchanged when it can't run; a bug in it is
+        logged and the insights stay as the writer left them, so the report still finishes."""
+        started = time.perf_counter()
+        before = run.insights
+        try:
+            review_run_insights(run, loaded.df, client=self.client)
+        except Exception:
+            logger.exception("Job %s: the review step failed", job.report_id)
+            run.insights = before
+            run.critic = CriticResult(status="skipped")
+        run.step_timings_ms["critic"] = round((time.perf_counter() - started) * 1000)
 
     def _fail(self, job: JobRecord, message: str) -> None:
         logger.warning("Job %s failed: %s", job.report_id, message)
