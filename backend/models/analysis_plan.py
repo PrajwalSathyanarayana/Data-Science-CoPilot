@@ -5,6 +5,7 @@ from typing import Any, Dict, List, Literal, Mapping, Optional
 from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, field_validator, model_validator
 
 from ..config import PLANNER_FOCUS_MAX, PLANNER_RATIONALE_MAX_CHARS, PLANNER_REASON_MAX_CHARS
+from ..utils.column_labels import clean_label
 from ..utils.text_safety import to_plain_markdown
 from ..utils.units import UnitError, conversion_factors, most_common_unit
 from .column_flag import ColumnFlag
@@ -61,6 +62,8 @@ class PlannerAnswer(BaseModel):
     problem_type_reason: Optional[str] = None
     unit_meanings: Dict[str, Dict[str, str]] = Field(default_factory=dict)
     flag_order: List[int] = Field(default_factory=list)
+    # {column: short reader-friendly label} for chart titles and axes. Bad labels are dropped, never retried
+    column_labels: Dict[str, str] = Field(default_factory=dict)
 
     # --- checks that need no dataset ---
 
@@ -99,6 +102,7 @@ class PlannerAnswer(BaseModel):
         self._check_target(lookup, context, errors)
         self._check_units(lookup, context.get("mixed_units", {}), errors)
         self._check_flag_order(context.get("flag_count", 0), errors)
+        self._keep_good_labels(lookup)
 
         # All problems at once, so the single retry can fix them together
         if errors:
@@ -163,6 +167,19 @@ class PlannerAnswer(BaseModel):
             resolved[column] = dict(meanings)
         self.unit_meanings = resolved
 
+    def _keep_good_labels(self, lookup: Mapping[str, str]) -> None:
+        """Keep labels for real columns that are short plain text; drop the rest quietly. A missing label only
+        means the column's tidied name is shown, so it isn't worth spending the retry on."""
+        kept: Dict[str, str] = {}
+        for shown_name, label in self.column_labels.items():
+            column = lookup.get(shown_name)
+            cleaned = clean_label(label)
+            if column is not None and cleaned is not None:
+                kept[column] = cleaned
+        if len(kept) < len(self.column_labels):
+            logger.info("Planner column labels: kept %d of %d", len(kept), len(self.column_labels))
+        self.column_labels = kept
+
     def _check_flag_order(self, flag_count: int, errors: List[str]) -> None:
         out_of_range = [n for n in self.flag_order if not 1 <= n <= flag_count]
         if out_of_range:
@@ -187,6 +204,8 @@ class AnalysisPlan(BaseModel):
     problem_type_source: ProblemTypeSource
     problem_type_reason: str
     unit_meanings: Dict[str, Dict[str, str]] = Field(default_factory=dict)
+    # Reader-friendly labels for chart titles and axes; columns without one show their tidied name
+    column_labels: Dict[str, str] = Field(default_factory=dict)
     # Every flag from detection, most important first: the LLM's order for the numbered ones, then Python's
     flags: List[ColumnFlag] = Field(default_factory=list)
 

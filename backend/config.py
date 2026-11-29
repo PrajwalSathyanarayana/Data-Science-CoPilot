@@ -183,6 +183,7 @@ READY_MIN_CLASS_ROWS = 5 # a class with fewer rows than this can't be learned
 READY_MIN_FEATURES = 1 # usable columns besides the target (2 for finding groups)
 
 # The quick file check when a file is chosen (no AI): target verdicts and the questions that apply
+COLUMN_LABEL_MAX_CHARS = 40 # a reader-friendly column label from the planner, for chart titles and axes
 PREVIEW_TTL_SECONDS = 3600 # a chosen file is kept this long for the analysis to reuse, then deleted
 TARGET_WARN_MISSING_SHARE = 0.2 # a target missing in more rows than this share gets a warning
 TARGET_FAR_VALUE_IQR = 3.0 # values beyond Q3 + this x IQR (or below Q1 - it) are "far from the rest"
@@ -204,7 +205,7 @@ if not DOWNLOAD_SIGNING_KEY:
     raise ValueError("DOWNLOAD_SIGNING_KEY environment variable is not set. Please set it in the .env file or as an environment variable.")
 DOWNLOAD_LINK_SECONDS = 3600
 # The only files a report can offer for download. The uploaded data is never offered back
-REPORT_FILES = ["analysis.json", "notebook.ipynb", "report.md", "report.pdf"]
+REPORT_FILES = ["analysis.json", "notebook.ipynb", "report.pdf"]
 
 # File loading. Every row is always kept: all statistics are computed on the full data.
 CSV_SNIFF_BYTES = 65536 # how much of a CSV is inspected to detect its separator (, ; tab |)
