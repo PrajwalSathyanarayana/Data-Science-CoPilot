@@ -36,7 +36,7 @@ def main() -> None:
     show(result.summary)
     runner.check(
         "typos shown next to a real 76-year-old",
-        "- age: 5 high (0.5%), normal range 5.5 to 73.5, highest: 999, 999, 76",
+        "- age: 5 high (0.5%), normal range 18 to 73.5, highest: 999, 999, 76",
         line_for(result.summary, "age"),
     )
     runner.check(
@@ -46,7 +46,7 @@ def main() -> None:
     )
     runner.check(
         "mostly-zero discounts checked among the rest: the 95 is found",
-        "- discount_pct: 68% are 0; checked among the other 315 values, 1 high (0.32%), normal range -7 to 41, highest: 95",
+        "- discount_pct: 68% are 0; checked among the other 315 values, 1 high (0.32%), normal range 5 to 41, highest: 95",
         line_for(result.summary, "discount_pct"),
     )
 

@@ -88,7 +88,7 @@ def test_extreme_row_is_marked_on_the_scatter(orders):
 
 def test_box_plot_uses_the_outlier_tools_range(orders):
     box = chart(orders, "box_1")
-    assert box["caption"] == "1 outlier(s) (0.33%), normal range -4 to 12"
+    assert box["caption"] == "1 outlier(s) (0.33%), normal range 1 to 12"  # not -4: baskets start at 1
     assert box["figure"]["data"][1]["y"] == [200.0]
 
 
