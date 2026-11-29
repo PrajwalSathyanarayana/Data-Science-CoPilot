@@ -14,6 +14,7 @@ import logging
 import os
 import re
 import threading
+import time
 import uuid
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
@@ -31,6 +32,10 @@ JOB_FILE = "job.json"
 ANALYSIS_FILE = "analysis.json"
 UPLOAD_FILE = "upload.parquet"
 INTERRUPTED_MESSAGE = "The analysis was interrupted because the server restarted. Please upload the file again."
+# Windows refuses to replace a file while any program has it open (a virus scanner, a search indexer, an editor).
+# Those hold it for milliseconds, so the swap is tried again a few times before giving up
+REPLACE_ATTEMPTS = 6
+REPLACE_WAIT_SECONDS = 0.05
 
 
 def new_report_id() -> str:
@@ -47,7 +52,11 @@ def utc_now() -> datetime:
 
 
 class ReportStore:
-    """Local-disk storage for jobs and reports. Safe to use from several threads at once."""
+    """Local-disk storage for jobs and reports. Safe to use from several threads at once.
+
+    One lock covers every read and write of the JSON files: on Windows a file that is open for reading can't be
+    replaced, so a status request reading job.json while the job saves it would fail the job.
+    """
 
     def __init__(self, root: str = REPORTS_DIR) -> None:
         self.root = os.path.realpath(root)
@@ -71,7 +80,22 @@ class ReportStore:
         temporary = f"{path}.{threading.get_ident()}.tmp"
         with open(temporary, "w", encoding="utf-8") as handle:
             json.dump(data, handle, allow_nan=False)
-        os.replace(temporary, path)
+        for attempt in range(1, REPLACE_ATTEMPTS + 1):
+            try:
+                os.replace(temporary, path)
+                return
+            except PermissionError:
+                if attempt == REPLACE_ATTEMPTS:
+                    raise
+                logger.info("%s is held open by another program; trying again (%d)", os.path.basename(path), attempt)
+                time.sleep(REPLACE_WAIT_SECONDS * attempt)
+
+    def _read_json_text(self, path: str) -> Optional[str]:
+        with self._lock:
+            if not os.path.exists(path):
+                return None
+            with open(path, encoding="utf-8") as handle:
+                return handle.read()
 
     # --- jobs ---
 
@@ -84,11 +108,8 @@ class ReportStore:
     def load_job(self, report_id: str) -> Optional[JobRecord]:
         if not is_report_id(report_id):
             return None
-        path = os.path.join(self.folder(report_id), JOB_FILE)
-        if not os.path.exists(path):
-            return None
-        with open(path, encoding="utf-8") as handle:
-            return JobRecord.model_validate_json(handle.read())
+        text = self._read_json_text(os.path.join(self.folder(report_id), JOB_FILE))
+        return None if text is None else JobRecord.model_validate_json(text)
 
     def mark_interrupted(self) -> int:
         """At startup: jobs still queued or running were cut off by the restart, so mark them failed."""
@@ -106,14 +127,13 @@ class ReportStore:
     # --- results ---
 
     def save_analysis(self, report_id: str, run: AnalysisRun) -> None:
-        self._write_json(os.path.join(self.folder(report_id), ANALYSIS_FILE), run.model_dump(mode="json"))
+        data = run.model_dump(mode="json")
+        with self._lock:
+            self._write_json(os.path.join(self.folder(report_id), ANALYSIS_FILE), data)
 
     def load_analysis(self, report_id: str) -> Optional[Dict[str, Any]]:
-        path = os.path.join(self.folder(report_id), ANALYSIS_FILE)
-        if not os.path.exists(path):
-            return None
-        with open(path, encoding="utf-8") as handle:
-            return json.load(handle)
+        text = self._read_json_text(os.path.join(self.folder(report_id), ANALYSIS_FILE))
+        return None if text is None else json.loads(text)
 
     def save_upload(self, report_id: str, df: pd.DataFrame) -> None:
         """Keep the cleaned upload, compressed. Columns mixing numbers and text are saved as text."""

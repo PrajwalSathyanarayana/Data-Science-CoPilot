@@ -340,6 +340,58 @@ def test_store_refuses_anything_but_our_ids(store, bad):
     assert store.file_path(bad, "analysis.json") is None
 
 
+def _job(report_id, step="running"):
+    return JobRecord(report_id=report_id, status="running", step=step, dataset_name="w.csv", created_at=utc_now())
+
+
+def test_reading_the_status_while_the_job_saves_never_fails(store):
+    # On Windows a file open for reading can't be replaced; status requests read job.json while the job rewrites it
+    import threading
+    report_id = new_report_id()
+    store.save_job(_job(report_id))
+    errors = []
+
+    def keep_saving():
+        try:
+            for n in range(300):
+                store.save_job(_job(report_id, step=f"step {n}"))
+        except Exception as exc:  # noqa: BLE001 - the test reports whatever went wrong
+            errors.append(exc)
+
+    writer = threading.Thread(target=keep_saving)
+    writer.start()
+    while writer.is_alive():
+        assert store.load_job(report_id) is not None
+    writer.join()
+    assert errors == []
+    assert store.load_job(report_id).step == "step 299"
+
+
+def test_a_file_held_open_elsewhere_is_replaced_once_it_is_free(store, monkeypatch):
+    real_replace, calls = os.replace, []
+
+    def busy_twice(src, dst):
+        calls.append(dst)
+        if len(calls) <= 2:
+            raise PermissionError("held open by a virus scanner")
+        real_replace(src, dst)
+
+    monkeypatch.setattr("backend.utils.report_store.os.replace", busy_twice)
+    report_id = new_report_id()
+    store.save_job(_job(report_id))
+    assert len(calls) == 3 and store.load_job(report_id).status == "running"
+
+
+def test_a_file_that_stays_locked_still_fails_loudly(store, monkeypatch):
+    def always_busy(src, dst):
+        raise PermissionError("locked")
+
+    monkeypatch.setattr("backend.utils.report_store.os.replace", always_busy)
+    monkeypatch.setattr("backend.utils.report_store.time.sleep", lambda seconds: None)
+    with pytest.raises(PermissionError):
+        store.save_job(_job(new_report_id()))
+
+
 def test_mixed_type_columns_are_saved_as_text(store):
     report_id = new_report_id()
     os.makedirs(store.folder(report_id))
