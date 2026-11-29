@@ -54,7 +54,7 @@ def test_charts_follow_the_findings_in_report_order(orders):
 def test_summary_lists_chart_ids_and_titles_for_the_llm(orders):
     lines = orders.summary.splitlines()
     assert lines[0] == "Charts (34) - refer to a chart by its id:"
-    assert "- rel_6: Average order value per region" in lines  # readable names, lowercase mid-title
+    assert "- rel_6: Average order value per region (bar)" in lines  # readable heading, then the kind for the LLM
     assert estimate_tokens(orders.summary) <= TOOL_SUMMARY_MAX_TOKENS
 
 
@@ -238,11 +238,11 @@ def test_titles_and_axes_use_the_planners_labels_and_captions_keep_the_real_name
     result = analyze_visualizations(df, tool_payloads=payloads, column_labels=labels)
     charts = {c["id"]: c for c in result.payload["charts"]}
     scatter = next(c for c in charts.values() if set(c["columns"]) == {"order_value", "order_value_cad"})
-    assert scatter["title"] == "Order value (CAD) vs order value (scatter)"
+    assert scatter["title"] == "Order value (CAD) vs order value"
     assert scatter["figure"]["layout"]["yaxis"]["title"]["text"] == "Order value (CAD)"
     assert scatter["caption"].startswith("order_value & order_value_cad: ")
     box = next(c for c in charts.values() if c["kind"] == "box")
-    assert box["title"] == "Outliers in items in basket (box plot)"
+    assert box["title"] == "Outliers in items in basket"
     assert box["columns"] == ["basket_items"]  # the real name, for matching
 
 
@@ -251,5 +251,12 @@ def test_labels_never_leak_between_analyses(orders):
     analyze_visualizations(df, tool_payloads=payloads, column_labels={"basket_items": "Items in basket"})
     plain = analyze_visualizations(df, tool_payloads=payloads)
     box = next(c for c in plain.payload["charts"] if c["kind"] == "box")
-    assert box["title"] == "Outliers in basket items (box plot)"  # back to the tidied name
+    assert box["title"] == "Outliers in basket items"  # back to the tidied name
+
+
+def test_charts_carry_no_title_inside_the_plot(orders):
+    # The heading is shown above the chart by the report page and the PDF, so the plot keeps that space
+    for chart in orders.payload["charts"]:
+        assert not chart["figure"]["layout"].get("title"), chart["id"]
+        assert chart["title"] and "(scatter)" not in chart["title"] and "(box plot)" not in chart["title"]
 

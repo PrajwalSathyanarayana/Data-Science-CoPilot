@@ -185,25 +185,31 @@ def _heading(pdf: ReportPdf, text: str, sub: Optional[str] = None) -> None:
 
 
 def _chart_row(pdf: ReportPdf, charts: Sequence[Mapping[str, Any]], per_row: int) -> None:
-    """Charts in bordered frames, `per_row` side by side, each with its caption. The frames are left empty here;
-    the charts themselves are placed after layout."""
+    """Chart cards, `per_row` side by side: the chart's heading on top, the chart, then its caption. The chart
+    itself has no title (the heading is the title), and its frame is left empty here: the charts are placed after
+    layout."""
     gap = GAP
     width = (pdf.content_width - gap * (per_row - 1)) / per_row
     height = width * (HALF_WIDTH_ASPECT if per_row > 1 else CHART_ASPECT)
     for start in range(0, len(charts), per_row):
         row = charts[start:start + per_row]
+        headings = [_plain(c.get("title") or c["id"]) for c in row]
         captions = [_plain(c.get("caption") or "") for c in row]
+        heading_h = max(pdf.text_height(t, width - 16, "Inter", "B", 10, 13) for t in headings)
         caption_h = max(pdf.text_height(t, width - 16, "Inter", "", 8, 10.5) if t else 0 for t in captions)
-        box_h = height + caption_h + 14
+        box_h = 8 + heading_h + 4 + height + caption_h + 12
         pdf.room_for(box_h + 4)
         top = pdf.get_y()
-        for n, (chart, caption) in enumerate(zip(row, captions)):
+        for n, (chart, heading, caption) in enumerate(zip(row, headings, captions)):
             x = MARGIN + n * (width + gap)
             pdf.set_draw_color(*BORDER)
             pdf.rect(x, top, width, box_h, style="D", round_corners=True, corner_radius=8)
-            pdf.frames.append(ChartFrame(chart["id"], pdf.page_no(), x + 4, top + 4, width - 8, height - 4))
+            pdf.set_y(top + 8)
+            pdf.write_text(heading, x + 8, width - 16, "Inter", "B", 10, INK, 13)
+            chart_top = top + 8 + heading_h + 4
+            pdf.frames.append(ChartFrame(chart["id"], pdf.page_no(), x + 4, chart_top, width - 8, height))
             if caption:
-                pdf.set_y(top + height + 2)
+                pdf.set_y(chart_top + height + 2)
                 pdf.write_text(caption, x + 8, width - 16, "Inter", "", 8, MUTED, 10.5)
         pdf.set_y(top + box_h + GAP)
 
