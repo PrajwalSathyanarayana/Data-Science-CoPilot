@@ -14,10 +14,11 @@ from typing import Any, Dict, List, Mapping, Optional
 import anthropic
 
 from ..agents.critic import review_run_insights
+from ..agents.hypothesis import generate_suggestions
 from ..agents.insight_generator import generate_insights
 from ..agents.orchestrator import run_analysis
 from ..config import ANALYSIS_QUEUE_MAX, ANALYSIS_WORKERS, DATASET_NAME_MAX_CHARS
-from ..models import AnalysisRun, AnalyzeConfig, CriticResult, InsightResult, JobRecord
+from ..models import AnalysisRun, AnalyzeConfig, CriticResult, HypothesisResult, InsightResult, JobRecord
 from ..tools.notebook_generator import generate_notebook
 from .file_handler import FileLoadError, LoadedFile, load_file
 from .metrics_log import MetricsLog, run_line
@@ -107,6 +108,8 @@ class JobRunner:
             self._add_insights(job, run, loaded)
             self._update(job, step="checking the findings")
             self._review_insights(job, run, loaded)
+            self._update(job, step="suggesting what to test next")
+            self._add_suggestions(job, run, loaded, config)
 
             self._update(job, step="writing the notebook")
             payloads: Mapping[str, Mapping[str, Any]] = {r.tool_name: r.payload for r in run.tool_results if r.success}
@@ -179,6 +182,22 @@ class JobRunner:
             run.insights = before
             run.critic = CriticResult(status="skipped")
         run.step_timings_ms["critic"] = round((time.perf_counter() - started) * 1000)
+
+    def _add_suggestions(self, job: JobRecord, run: AnalysisRun, loaded: LoadedFile, config: AnalyzeConfig) -> None:
+        """Hypotheses and model suggestions. The step fills its own gaps with Python's basics; a bug in it is
+        logged and the report finishes without these two sections."""
+        started = time.perf_counter()
+        try:
+            run.suggestions = generate_suggestions(
+                run, loaded.df, config.hypothesis_count, config.model_rec_count, client=self.client,
+            )
+        except Exception:
+            logger.exception("Job %s: the suggestion step failed", job.report_id)
+            run.suggestions = HypothesisResult(
+                hypotheses_source="fallback", models_source="fallback",
+                fallback_reason="the suggestion step failed unexpectedly",
+            )
+        run.step_timings_ms["suggestions"] = round((time.perf_counter() - started) * 1000)
 
     def _fail(self, job: JobRecord, message: str) -> None:
         logger.warning("Job %s failed: %s", job.report_id, message)

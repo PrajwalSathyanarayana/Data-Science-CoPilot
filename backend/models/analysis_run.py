@@ -5,6 +5,7 @@ from pydantic import BaseModel, Field, model_validator
 
 from .analysis_plan import AnalysisPlan
 from .critic import CriticResult
+from .hypothesis import HypothesisResult
 from .insight import InsightResult
 from .llm_response import LLMResponse
 from .tool_result import ToolResult
@@ -32,6 +33,8 @@ class AnalysisRun(BaseModel):
     insights: Optional[InsightResult] = None
     # How the review of those insights went (the reviewed insights replace insights.insights). None = not run
     critic: Optional[CriticResult] = None
+    # "What to test next" and "Models to try" (or "Ways to find groups"). None = not run
+    suggestions: Optional[HypothesisResult] = None
 
     @model_validator(mode="after")
     def _reason_matches_flag(self) -> "AnalysisRun":
@@ -46,4 +49,5 @@ class AnalysisRun(BaseModel):
             *self.llm_calls,
             *(self.insights.llm_calls if self.insights is not None else []),
             *(self.critic.llm_calls if self.critic is not None else []),
+            *(self.suggestions.llm_calls if self.suggestions is not None else []),
         ]

@@ -91,6 +91,17 @@ def run_line(
                 "fallback_findings": len(run.insights.fallback_findings),
                 **run.insights.stats.model_dump(),
             },
+            "suggestions": None if run.suggestions is None else {
+                "hypotheses_source": run.suggestions.hypotheses_source,
+                "models_source": run.suggestions.models_source,
+                "fallback_reason": run.suggestions.fallback_reason,
+                "section": run.suggestions.section,
+                "hypotheses": len(run.suggestions.hypotheses),
+                "models": len(run.suggestions.models),
+                "readiness": run.suggestions.readiness.level,
+                "blocked_by_python": run.suggestions.readiness.blocked_by_python,
+                **run.suggestions.stats.model_dump(),
+            },
             "critic": None if run.critic is None else {
                 "status": run.critic.status,
                 "show_note": run.critic.show_note,
