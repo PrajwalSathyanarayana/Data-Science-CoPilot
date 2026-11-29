@@ -89,6 +89,19 @@ def main() -> None:
                 print(f"     Details: {item['detail']}")
             for finding in insights["fallback_findings"]:
                 print(f"  - [{finding['category']}] {finding['text']}")
+            suggestions = result.get("suggestions") or {}
+            readiness = suggestions.get("readiness") or {}
+            print(f"\nWhat to test next ({suggestions.get('hypotheses_source')})")
+            for item in suggestions.get("hypotheses", []):
+                print(f"  {item['number']}. {item['statement']}\n     Check: {item['how_to_check']}")
+            title = "Ways to find groups" if suggestions.get("section") == "groups" else "Models to try"
+            print(f"\n{title} ({suggestions.get('models_source')}), readiness: {readiness.get('level')}")
+            for reason in readiness.get("reasons", []) + readiness.get("cautions", []):
+                print(f"  ! {reason}")
+            for item in suggestions.get("models", []):
+                print(f"  {item['number']}. {item['display_name']} ({item['class_name']}): {item['why']}")
+            if suggestions.get("choose_target_hint"):
+                print("  Choose a column to predict and re-run to get model suggestions (uses 1 report).")
             print(f"\nFinished early: {result['finished_early']}" + (f" ({result['finish_reason']})" if result["finish_reason"] else ""))
             download = client.get(status["downloads"]["notebook.ipynb"])
             print(f"Notebook download with its signed link: {download.status_code} ({len(download.content):,} bytes)")
