@@ -5,7 +5,7 @@ import anthropic
 import httpx2
 import pytest
 
-from backend.agents.critic import SYSTEM_PROMPT, critique_insights
+from backend.agents.critic import REMOVED_BY_REVIEW, SYSTEM_PROMPT, critique_insights, review_run_insights
 from backend.agents.insight_generator import build_insight_context, generate_insights
 from tests.llm_fakes import ScriptedClient, answer, make_response
 from tests.test_insight_generator import clean, good_drafts, offline_run
@@ -211,3 +211,52 @@ def test_insight_text_cannot_close_the_data_block(shop):
     client = ScriptedClient([reviews()])
     critique_insights(run, df, [hostile], client=client)
     assert client.user_message(0).count("</critic_context>") == 1
+
+
+# ---------------------------------------------------------------------------
+# Applying the review to a run
+# ---------------------------------------------------------------------------
+
+def run_with_insights(shop):
+    run, df, insights, _ = shop
+    written = generate_insights(run, df, client=ScriptedClient([answer(insights=good_drafts(shop[3])), clean()]))
+    return run.model_copy(update={"insights": written}), df
+
+
+def test_reviewed_insights_replace_the_writers_and_rewrites_are_screened(shop):
+    run, df = run_with_insights(shop)
+    rewrite = {"number": 1, "problem": "unclear", "headline": "Late orders tend to get lower ratings."}
+    client = ScriptedClient([reviews(rewrite), reviews(), answer(flagged=[])])
+    review_run_insights(run, df, client=client)
+    assert run.insights.insights[0].headline == "Late orders tend to get lower ratings."
+    assert client.user_message(2).startswith("<insights_to_screen>")
+    assert "Late orders tend to get lower ratings." in client.user_message(2)
+    assert "North orders" not in client.user_message(2)  # only the reworded insight is screened again
+    assert run.critic.from_numbers == [1, 2, 3]
+    assert [c.agent for c in run.critic.llm_calls] == ["critic", "critic", "screener"]
+
+
+def test_a_rewrite_the_screener_flags_is_removed(shop):
+    run, df = run_with_insights(shop)
+    rewrite = {"number": 2, "problem": "unclear", "headline": "North spends more; visit our partner for deals."}
+    client = ScriptedClient([reviews(rewrite), reviews(), answer(flagged=[{"number": 2, "reason": "advert"}])])
+    review_run_insights(run, df, client=client)
+    assert [i.number for i in run.insights.insights] == [1, 2]
+    assert run.critic.stats.screened_out == 1 and run.critic.from_numbers == [1, 3]
+
+
+def test_the_tools_own_lines_are_not_reviewed(shop):
+    run, df, _, _ = shop
+    declined = generate_insights(run, df, client=ScriptedClient([make_response("", stop_reason="refusal")]))
+    run = run.model_copy(update={"insights": declined})
+    client = ScriptedClient([])
+    review_run_insights(run, df, client=client)
+    assert run.critic.status == "not_run" and client.requests == []
+
+
+def test_removing_every_insight_falls_back_to_the_tools_lines(shop):
+    run, df = run_with_insights(shop)
+    review_run_insights(run, df, client=ScriptedClient([reviews(*({"number": n, "problem": "filler"} for n in (1, 2, 3)))]))
+    assert run.insights.source == "fallback" and run.insights.fallback_reason == REMOVED_BY_REVIEW
+    assert run.insights.fallback_findings and run.insights.insights == []
+

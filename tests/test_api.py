@@ -42,7 +42,7 @@ def metrics_for(store):
 
 
 # What the insight writer says for the weather file in the tests that check it: one insight using the class-balance
-# fact, then the screener's "nothing to remove"
+# fact, then the screener's "nothing to remove", then the critic's "every insight is fine"
 WEATHER_INSIGHTS = [
     answer(insights=[{
         "category": "target_and_modelling",
@@ -51,6 +51,7 @@ WEATHER_INSIGHTS = [
         "charts": [],
     }]),
     answer(flagged=[]),
+    answer(reviews=[]),
 ]
 INSIGHT_DECLINED = make_response("", stop_reason="refusal")
 
@@ -109,6 +110,45 @@ def test_finished_job_holds_checked_insights(store):
     assert insights["stats"]["screening"] == "done"
     with open(os.path.join(store.folder(report_id), "analysis.json"), encoding="utf-8") as handle:
         assert json.load(handle)["insights"]["insights"][0]["fact_ids"] == ["F1"]
+
+
+def test_the_review_rewords_an_insight_and_the_new_wording_is_screened(store):
+    review = answer(reviews=[{"number": 1, "problem": "unclear", "reason": "say what it means",
+                              "headline": "Storm warnings are rare: only {F1.2} of {F1.3} days have one, so a model must not just say no."}])
+    scripted = [*WEATHER_INSIGHTS[:2], review, answer(reviews=[]), answer(flagged=[])]
+    client, runner = make_client(store, insights=scripted)
+    with client:
+        status = finished_status(client, runner, upload(client).json()["report_id"])
+    result = status["result"]
+    (only,) = result["insights"]["insights"]
+    assert only["headline"] == "Storm warnings are rare: only 14 of 340 days have one, so a model must not just say no."
+    critic = result["critic"]
+    assert critic["status"] == "done" and critic["stats"]["reworded"] == 1 and critic["from_numbers"] == [1]
+    assert "insights" not in critic  # the reviewed list lives in result["insights"] only
+    assert critic["changes"][0]["before_headline"] == "Storm warnings are rare: 14 of 340 days have one."
+    assert status["step"] == "done"
+
+
+def test_a_review_that_removes_every_insight_gives_the_tools_lines(store):
+    scripted = [*WEATHER_INSIGHTS[:2], answer(reviews=[{"number": 1, "problem": "filler"}])]
+    client, runner = make_client(store, insights=scripted)
+    with client:
+        status = finished_status(client, runner, upload(client).json()["report_id"])
+    insights = status["result"]["insights"]
+    assert (insights["source"], insights["fallback_reason"]) == ("fallback", "every AI-written insight was removed by the review")
+    assert insights["fallback_findings"]
+
+
+def test_a_bug_in_the_review_keeps_the_writers_insights(store, monkeypatch):
+    def broken(*args, **kwargs):
+        raise KeyError("a bug")
+    monkeypatch.setattr("backend.utils.job_runner.review_run_insights", broken)
+    client, runner = make_client(store, insights=WEATHER_INSIGHTS[:2])
+    with client:
+        status = finished_status(client, runner, upload(client).json()["report_id"])
+    assert status["status"] == "done"
+    assert status["result"]["insights"]["insights"][0]["headline"] == "Storm warnings are rare: 14 of 340 days have one."
+    assert status["result"]["critic"]["status"] == "skipped"
 
 
 def test_declined_insights_still_give_a_report_with_the_tools_lines(store):
@@ -427,7 +467,8 @@ def test_each_finished_job_writes_one_metrics_line(store):
     assert line["planner"]["source"] == "planner" and line["planner"]["valid_first_try"] is True
     assert line["tools"] == {"ran": 6, "failed": [], "finished_early": False}
     assert 0 < line["tokens_est"]["summaries"] < line["tokens_est"]["payloads"]
-    assert {"planner", "total", "insights"} <= set(line["step_timings_ms"])
+    assert {"planner", "total", "insights", "critic"} <= set(line["step_timings_ms"])
+    assert line["critic"]["status"] == "not_run"  # the tools' own lines aren't reviewed
     assert line["insights"]["source"] == "fallback" and line["insights"]["kept"] == 0
     assert line["insights"]["fallback_findings"] > 0
 
@@ -437,7 +478,8 @@ def test_metrics_count_the_insight_calls_and_their_cost(store):
     with client:
         finished_status(client, runner, upload(client).json()["report_id"])
     (line,) = metrics_for(store).read()
-    assert line["llm"]["calls"] == 3  # planner, insight writer, screener
+    assert line["llm"]["calls"] == 4  # planner, insight writer, screener, critic
+    assert line["critic"]["status"] == "done" and line["critic"]["reviewed"] == 1
     assert line["insights"]["kept"] == 1 and line["insights"]["first_try_valid"] == 1
 
 
