@@ -1,5 +1,5 @@
 """Tests for backend/models/critic.py and backend/agents/critic_checks.py — one review, one insight."""
-from backend.agents.critic_checks import NO_REWRITE, decide, needs_note, read_reviews, renumber
+from backend.agents.critic_checks import NO_REWRITE, decide, needs_note, read_reviews, remove_repeats, renumber
 from backend.agents.insight_checks import check_draft, to_insight
 from backend.agents.insight_context import build_fact_sheet
 from backend.models import CriticAnswer, CriticReview, ToolResult
@@ -143,6 +143,23 @@ def test_the_note_needs_several_unclear_insights_making_up_most_of_the_report():
     assert needs_note(still_unclear=2, shown=3)
     assert not needs_note(still_unclear=2, shown=4)  # exactly half is not more than half
     assert needs_note(still_unclear=5, shown=8)
+
+
+def test_repeated_headlines_keep_the_first_insight():
+    kept, removed = remove_repeats([
+        insight(number=1, headline="Slower deliveries go with lower ratings."),
+        insight(number=2, headline="North orders spend more."),
+        insight(number=3, headline="slower deliveries  go with lower ratings"),  # case, spaces, no full stop
+    ], round_number=2)
+    assert [i.number for i in kept] == [1, 2]
+    (change,) = removed
+    assert (change.number, change.outcome, change.problem, change.reason, change.round) == (
+        3, "removed", "filler", "repeats insight 1", 2)
+
+
+def test_different_headlines_are_all_kept():
+    kept, removed = remove_repeats([insight(number=1), insight(number=2, headline="North orders spend more.")], 1)
+    assert len(kept) == 2 and removed == []
 
 
 def test_kept_insights_are_renumbered_and_key_findings_marked_again():

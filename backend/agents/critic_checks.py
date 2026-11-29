@@ -6,6 +6,7 @@ every number again; a rewrite that fails is never shown. What happens to a probl
 depends on the kind: a sentence that misreads its fact or claims a cause is wrong, so it goes; one that is only
 unclear is still true, so it stays.
 """
+import re
 from dataclasses import dataclass
 from typing import Dict, List, Optional, Sequence, Set, Tuple
 
@@ -126,6 +127,33 @@ def decide(
                         rewrite_refused=refused)
     return Decision(insight=insight, change=CriticChange(**before, outcome="kept_unclear", rewrite_errors=errors),
                     still_unclear=True, rewrite_refused=refused)
+
+
+def _same_words(headline: str) -> str:
+    """A headline reduced for comparison: lower case, single spaces, no full stop or other mark at the end."""
+    return re.sub(r"\s+", " ", headline).strip().rstrip(".!?;:").strip().lower()
+
+
+def remove_repeats(insights: Sequence[Insight], round_number: int) -> Tuple[List[Insight], List[CriticChange]]:
+    """Drop insights whose headline says the same as an earlier one, keeping the earlier (more important) one.
+
+    Two insights about one finding can be reworded into the same sentence, so this runs after the review.
+    """
+    kept: List[Insight] = []
+    first_with: Dict[str, int] = {}
+    removed: List[CriticChange] = []
+    for insight in insights:
+        words = _same_words(insight.headline)
+        if words in first_with:
+            removed.append(CriticChange(
+                number=insight.number, round=round_number, problem="filler", outcome="removed",
+                reason=f"repeats insight {first_with[words]}",
+                before_headline=insight.headline, before_detail=insight.detail,
+            ))
+            continue
+        first_with[words] = insight.number
+        kept.append(insight)
+    return kept, removed
 
 
 def needs_note(still_unclear: int, shown: int) -> bool:

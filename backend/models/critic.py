@@ -63,6 +63,7 @@ class CriticStats(BaseModel):
     reworded: int = 0
     removed: int = 0
     kept_unclear: int = 0
+    repeats_removed: int = 0  # kept insights whose headline ended up the same as an earlier one's (counted in removed)
     rewrites_refused: int = 0  # rewrites that failed the same checks as the insight writer's drafts
     reviews_unusable: int = 0  # reviews that weren't the right shape or named no shown insight
 
