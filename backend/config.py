@@ -191,7 +191,11 @@ GUEST_REPORTS_PER_NETWORK_PER_DAY = 3 # guest reports from one network (scramble
 USER_REPORTS_PER_DAY = 2 # signed-in users
 USER_REPORTS_PER_MONTH = 10
 REFUNDS_PER_USER_PER_DAY = 3 # reports that failed because of us don't count, up to this many a day
-OWNER_EMAIL = os.getenv("OWNER_EMAIL", default="") # gets the "budget nearly used" email; empty = log a warning only
+OWNER_EMAIL = os.getenv("OWNER_EMAIL", default="")
+SIGNUPS_PER_NETWORK_PER_DAY = 3 # new accounts from one network (scrambled IP) in a day
+NETWORK_EVENTS_KEEP_DAYS = 31 # scrambled network records are deleted after this
+# Cloudflare Turnstile (the bot check). Empty = not set up: allowed in development, refused when APP_ENV is production
+TURNSTILE_SECRET_KEY = os.getenv("TURNSTILE_SECRET_KEY", default="") # gets the "budget nearly used" email; empty = log a warning only
 PREVIEW_TTL_SECONDS = 3600 # a chosen file is kept this long for the analysis to reuse, then deleted
 TARGET_WARN_MISSING_SHARE = 0.2 # a target missing in more rows than this share gets a warning
 TARGET_FAR_VALUE_IQR = 3.0 # values beyond Q3 + this x IQR (or below Q1 - it) are "far from the rest"
