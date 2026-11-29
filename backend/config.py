@@ -184,6 +184,14 @@ READY_MIN_FEATURES = 1 # usable columns besides the target (2 for finding groups
 
 # The quick file check when a file is chosen (no AI): target verdicts and the questions that apply
 COLUMN_LABEL_MAX_CHARS = 40 # a reader-friendly column label from the planner, for chart titles and axes
+# Report limits (the monthly budget and warning level live in the database's site_settings, so they change
+# without a deploy). Days and months are counted in UTC
+GUEST_REPORTS = 1 # a guest's free reports, ever (per browser session)
+GUEST_REPORTS_PER_NETWORK_PER_DAY = 3 # guest reports from one network (scrambled IP) in a day
+USER_REPORTS_PER_DAY = 2 # signed-in users
+USER_REPORTS_PER_MONTH = 10
+REFUNDS_PER_USER_PER_DAY = 3 # reports that failed because of us don't count, up to this many a day
+OWNER_EMAIL = os.getenv("OWNER_EMAIL", default="") # gets the "budget nearly used" email; empty = log a warning only
 PREVIEW_TTL_SECONDS = 3600 # a chosen file is kept this long for the analysis to reuse, then deleted
 TARGET_WARN_MISSING_SHARE = 0.2 # a target missing in more rows than this share gets a warning
 TARGET_FAR_VALUE_IQR = 3.0 # values beyond Q3 + this x IQR (or below Q1 - it) are "far from the rest"

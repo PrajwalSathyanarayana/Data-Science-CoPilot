@@ -31,6 +31,8 @@ class AccountsDatabase(Protocol):
         """A user's reports, newest first."""
     def count_reports(self, user_id: str, since: datetime) -> int:
         """Reports the user started since `since` that count against their limits (refunded ones don't)."""
+    def count_refunds(self, user_id: str, since: datetime) -> int:
+        """The user's refunded reports since `since` (refunds are capped per day)."""
     def spend_since(self, since: datetime) -> float:
         """Real cost of every report started since `since`, refunded ones included (the money was spent)."""
 

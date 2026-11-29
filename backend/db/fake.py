@@ -77,6 +77,10 @@ class FakeDatabase:
             return sum(1 for r in self._reports.values()
                        if r.owner_id == user_id and r.created_at >= since and not r.refunded and not r.is_example)
 
+    def count_refunds(self, user_id: str, since: datetime) -> int:
+        with self._lock:
+            return sum(1 for r in self._reports.values() if r.owner_id == user_id and r.created_at >= since and r.refunded)
+
     def spend_since(self, since: datetime) -> float:
         with self._lock:
             return round(sum(r.cost_usd for r in self._reports.values() if r.created_at >= since), 6)
