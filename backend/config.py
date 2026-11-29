@@ -182,6 +182,11 @@ READY_MIN_ROWS = 20 # fewer rows with a target value than this: no model suggest
 READY_MIN_CLASS_ROWS = 5 # a class with fewer rows than this can't be learned
 READY_MIN_FEATURES = 1 # usable columns besides the target (2 for finding groups)
 
+# The quick file check when a file is chosen (no AI): target verdicts and the questions that apply
+PREVIEW_TTL_SECONDS = 3600 # a chosen file is kept this long for the analysis to reuse, then deleted
+TARGET_WARN_MISSING_SHARE = 0.2 # a target missing in more rows than this share gets a warning
+TARGET_FAR_VALUE_IQR = 3.0 # values beyond Q3 + this x IQR (or below Q1 - it) are "far from the rest"
+
 
 ALLOWED_FILE_TYPE = ['csv', 'xlsx', 'xls']
 

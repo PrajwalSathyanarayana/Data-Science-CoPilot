@@ -159,15 +159,12 @@ def parse_date_column(series: pd.Series, dayfirst: Optional[bool] = None) -> pd.
     return full.reindex(series.index)
 
 
-def _date_detail(series: pd.Series, dayfirst: Optional[bool]) -> Optional[str]:
-    """Return a description if the column holds dates, otherwise None."""
-    # Columns pandas already recognised as dates
-    if pd.api.types.is_datetime64_any_dtype(series):
-        values = series.dropna()
-        if values.empty:
-            return None
-        return f"date column ranging from {values.min().date()} to {values.max().date()}"
+def read_date_column(series: pd.Series, dayfirst: Optional[bool] = None) -> Optional[Tuple[pd.Series, str, bool]]:
+    """If a text column holds dates: (dates, status, whether the day/month setting was ignored), else None.
 
+    status is "ok", "ambiguous" (every day is 12 or less, so day/month order can't be told) or "mixed".
+    Columns pandas already read as dates aren't covered here; they need no parsing.
+    """
     if not _is_text_column(series):
         return None
 
@@ -193,10 +190,23 @@ def _date_detail(series: pd.Series, dayfirst: Optional[bool]) -> Optional[str]:
             return None
 
         # Facts in the report come from every row (about 1 second per million rows)
-        full, status, setting_ignored = _parse_all_dates(values, dayfirst)
+        return _parse_all_dates(values, dayfirst)
     except (ValueError, TypeError):
         return None
 
+
+def _date_detail(series: pd.Series, dayfirst: Optional[bool]) -> Optional[str]:
+    """Return a description if the column holds dates, otherwise None."""
+    # Columns pandas already recognised as dates
+    if pd.api.types.is_datetime64_any_dtype(series):
+        values = series.dropna()
+        if values.empty:
+            return None
+        return f"date column ranging from {values.min().date()} to {values.max().date()}"
+    read = read_date_column(series, dayfirst)
+    if read is None:
+        return None
+    full, status, setting_ignored = read
     detail = (
         f"text column where {full.notna().mean():.0%} of values parse as dates, "
         f"ranging from {full.min().date()} to {full.max().date()}"

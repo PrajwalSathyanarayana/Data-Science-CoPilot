@@ -14,6 +14,7 @@ from .critic import (
     CriticReview,
     CriticStats,
 )
+from .file_check import FilePreview, FileQuestion, TargetLevel, TargetVerdict
 from .hypothesis import (
     Hypothesis,
     HypothesisAnswer,
@@ -81,4 +82,8 @@ __all__ = [
     "ModelSuggestion",
     "Readiness",
     "ReadinessLevel",
+    "FilePreview",
+    "FileQuestion",
+    "TargetLevel",
+    "TargetVerdict",
 ]
