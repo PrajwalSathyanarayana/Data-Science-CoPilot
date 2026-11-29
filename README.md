@@ -43,8 +43,8 @@ Active development:
 
 ```bash
 # Clone the repo
-git clone <repo-url>
-cd Data-Science-CoPilot
+git clone https://github.com/PrajwalSathyanarayana/strata.git
+cd strata
 
 # Create and activate virtual environment
 python -m venv venv
