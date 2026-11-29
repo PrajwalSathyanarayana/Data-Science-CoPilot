@@ -27,6 +27,7 @@ FACT_TOOL_LETTERS = {
     "outlier_analyzer": "O",
     "correlation_analyzer": "C",
     FLAGS_SOURCE: "F",
+    "model_readiness": "R",  # what model_readiness measured, used by the hypothesis agent
 }
 
 # A number as the tools write it: -0.72, 5,150, 93.3%, 116.8. Digits that are part of a name (q1_sales, rel_4)

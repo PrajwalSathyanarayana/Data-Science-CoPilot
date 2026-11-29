@@ -75,17 +75,22 @@ def _outside_address(text: str) -> Optional[str]:
     return None
 
 
-def _text_errors(field_name: str, filled: str, columns: Sequence[str], max_chars: int) -> List[str]:
-    """Checks on one filled text: outside addresses, method names (headline only) and length."""
+def text_errors(
+    field_name: str, filled: str, columns: Sequence[str], max_chars: int, plain_words: Optional[bool] = None,
+) -> List[str]:
+    """Checks on one filled text: outside addresses, method names (plain-words fields only) and length.
+
+    `plain_words` defaults to True for a headline: text meant for any reader, so no method names.
+    """
     errors: List[str] = []
     plain = _without_names(filled, columns)
     found = _outside_address(plain)
     if found is not None:
         errors.append(f"{field_name}: contains {found}; a data report never needs one")
-    if field_name == "headline":
+    if plain_words if plain_words is not None else field_name == "headline":
         method = METHOD_NAMES.search(plain)
         if method is not None:
-            errors.append(f"headline: uses the method name '{method.group()}'; keep it for the detail and use plain words")
+            errors.append(f"{field_name}: uses the method name '{method.group()}'; keep it for the detail and use plain words")
     if len(filled) > max_chars:
         errors.append(f"{field_name}: {len(filled)} characters, the most is {max_chars}")
     return errors
@@ -111,9 +116,9 @@ def check_draft(raw: Any, sheet: FactSheet, columns: Sequence[str], chart_ids: S
     if not check.errors and not check.fact_ids:
         check.errors.append("uses no facts: every insight needs at least one tag from the facts")
     if not headline.errors:
-        check.errors += _text_errors("headline", headline.text, columns, INSIGHT_HEADLINE_MAX_CHARS)
+        check.errors += text_errors("headline", headline.text, columns, INSIGHT_HEADLINE_MAX_CHARS)
     if not detail.errors:
-        check.errors += _text_errors("detail", detail.text, columns, INSIGHT_DETAIL_MAX_CHARS)
+        check.errors += text_errors("detail", detail.text, columns, INSIGHT_DETAIL_MAX_CHARS)
     check.headline, check.detail = headline.text, detail.text
     check.tagged_headline, check.tagged_detail = draft.headline, draft.detail
 

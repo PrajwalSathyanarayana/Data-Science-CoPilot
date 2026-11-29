@@ -125,7 +125,7 @@ FALLBACK_CATEGORY_ORDER = ["data_quality", "target_and_modelling", "relationship
 # Building the prompt
 # ---------------------------------------------------------------------------
 
-def _flags_result(run: AnalysisRun) -> Optional[ToolResult]:
+def flags_result(run: AnalysisRun) -> Optional[ToolResult]:
     """The "Spotted in your data" flags as one summary, so their numbers get tags like any tool's."""
     if not run.plan.flags:
         return None
@@ -180,7 +180,7 @@ def build_insight_context(run: AnalysisRun, columns: Sequence[str]) -> Tuple[str
     facts_budget = max(budget - estimate_tokens("\n\n".join(fixed)), 1)
 
     sources = list(run.tool_results)
-    flags = _flags_result(run)
+    flags = flags_result(run)
     if flags is not None:
         sources.append(flags)
     sheet = build_fact_sheet(sources, columns, facts_budget)

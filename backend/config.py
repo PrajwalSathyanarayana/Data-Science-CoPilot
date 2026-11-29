@@ -171,6 +171,17 @@ CRITIC_ROUNDS = 2 # round 2 re-reads only the insights reworded in round 1
 CRITIC_NOTE_MIN_UNCLEAR = 2 # the "may need a closer look" note needs at least this many still-unclear insights...
 CRITIC_NOTE_MIN_SHARE = 0.5 # ...and more than this share of the insights shown
 
+# Hypotheses and model suggestions. The readiness limits only block cases no model can learn from; anything in
+# between is judged by the LLM from the measured facts
+HYPOTHESIS_STATEMENT_MAX_CHARS = 160 # the plain sentence
+HYPOTHESIS_CHECK_MAX_CHARS = 400 # how to check it
+MODEL_WHY_MAX_CHARS = 400 # why a model suits this file
+MODEL_CAUTIONS_MAX = 3 # cautions shown with the model suggestions
+MODEL_CAUTION_MAX_CHARS = 200
+READY_MIN_ROWS = 20 # fewer rows with a target value than this: no model suggestions
+READY_MIN_CLASS_ROWS = 5 # a class with fewer rows than this can't be learned
+READY_MIN_FEATURES = 1 # usable columns besides the target (2 for finding groups)
+
 
 ALLOWED_FILE_TYPE = ['csv', 'xlsx', 'xls']
 
