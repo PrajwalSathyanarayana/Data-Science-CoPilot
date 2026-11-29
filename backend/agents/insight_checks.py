@@ -34,6 +34,8 @@ class DraftCheck:
     category: Optional[InsightCategory] = None
     headline: str = ""
     detail: str = ""
+    tagged_headline: str = ""  # as the LLM wrote it, with tags; the critic rewrites from these
+    tagged_detail: str = ""
     fact_ids: List[str] = field(default_factory=list)
     charts: List[str] = field(default_factory=list)
     chart_request: Optional[List[str]] = None
@@ -113,6 +115,7 @@ def check_draft(raw: Any, sheet: FactSheet, columns: Sequence[str], chart_ids: S
     if not detail.errors:
         check.errors += _text_errors("detail", detail.text, columns, INSIGHT_DETAIL_MAX_CHARS)
     check.headline, check.detail = headline.text, detail.text
+    check.tagged_headline, check.tagged_detail = draft.headline, draft.detail
 
     # Charts: keep the real ones, in order, without repeats
     linked = list(dict.fromkeys(draft.charts))
@@ -138,6 +141,8 @@ def to_insight(check: DraftCheck, number: int, key_findings: int) -> Insight:
         category=check.category,
         headline=check.headline,
         detail=check.detail,
+        tagged_headline=check.tagged_headline,
+        tagged_detail=check.tagged_detail,
         fact_ids=check.fact_ids,
         charts=check.charts,
         chart_request=check.chart_request,

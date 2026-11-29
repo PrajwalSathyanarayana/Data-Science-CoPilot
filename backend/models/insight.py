@@ -56,6 +56,9 @@ class Insight(BaseModel):
     category: InsightCategory
     headline: str
     detail: str
+    # The same texts with tags instead of numbers ({C6.1}), so a reviewer can reword them without retyping a number
+    tagged_headline: str = ""
+    tagged_detail: str = ""
     fact_ids: List[str] = Field(min_length=1)  # the facts its numbers came from, for tracing
     charts: List[str] = Field(default_factory=list)
     chart_request: Optional[List[str]] = None
