@@ -58,8 +58,9 @@ def main() -> None:
     logging.disable(logging.WARNING)
     runner_out = SmokeRunner("API: upload, background job, status, downloads")
     store = ReportStore(tempfile.mkdtemp())
-    # The fake planner answers weather, then refuses for the other files (they still get a full fallback report)
-    fake = ScriptedClient([answer(**WEATHER_ANSWER)] + [make_response("", stop_reason="refusal")] * 3)
+    # The fake planner answers weather; every later call (the insight writer, the other files' planner) is declined,
+    # so each report uses the Python fallbacks and still comes out whole
+    fake = ScriptedClient([answer(**WEATHER_ANSWER)] + [make_response("", stop_reason="refusal")] * 7)
     jobs = JobRunner(store, client=fake, metrics=MetricsLog(os.path.join(store.root, "metrics", "runs.jsonl")))
     app = create_app(store, jobs, max_upload_bytes=50 * 1024 * 1024)
 
@@ -76,6 +77,8 @@ def main() -> None:
         status = client.get(f"/api/status/{report_id}").json()
         runner_out.check("final status", ("done", None), (status["status"], status["error"]))
         runner_out.check("results", ANALYSIS_TOOLS, [t["tool_name"] for t in status["result"]["tool_results"]])
+        runner_out.check("insights: the tools' own lines when the AI step declines",
+                         ("fallback", True), (status["result"]["insights"]["source"], len(status["result"]["insights"]["fallback_findings"]) > 0))
         runner_out.check("files offered", ["analysis.json", "notebook.ipynb"], sorted(status["downloads"]))
         runner_out.check("files saved", ["analysis.json", "job.json", "notebook.ipynb", "upload.parquet"],
                          sorted(os.listdir(store.folder(report_id))))

@@ -1,8 +1,8 @@
-"""Analyse one file through the real API, with real Claude calls. COSTS MONEY (about $0.02 per file today).
+"""Analyse one file through the real API, with real Claude calls. COSTS MONEY (about $0.12 per file).
 
 Runs the app in-process (the same routes, job runner and storage a server would use), uploads one file, follows
-its progress, then prints the plan, every tool's outcome, the timings, the tokens and the cost. The report is
-saved in reports/<report_id>/ and one line is added to metrics/runs.jsonl. Run from the project root:
+its progress, then prints the plan, every tool's outcome, the insights, the timings, the tokens and the cost. The
+report is saved in reports/<report_id>/ and one line is added to metrics/runs.jsonl. Run from the project root:
     python -m scripts.analyze_file --confirm
     python -m scripts.analyze_file --confirm --file tests/sample_data/shop_orders.csv
 Needs ANTHROPIC_API_KEY and DOWNLOAD_SIGNING_KEY in .env.
@@ -74,6 +74,16 @@ def main() -> None:
             print("\nTools")
             for tool in result["tool_results"]:
                 print(f"  {'PASS' if tool['success'] else 'FAIL'} {tool['tool_name']}" + ("" if tool["success"] else f": {tool['error']}"))
+            insights = result["insights"]
+            print("\nInsights")
+            print(f"  source: {insights['source']}" + (f" ({insights['fallback_reason']})" if insights["fallback_reason"] else ""))
+            print(f"  stats: {insights['stats']}")
+            for item in insights["insights"]:
+                key = " [KEY]" if item["key_finding"] else ""
+                print(f"  {item['number']}. [{item['category']}]{key} {item['headline']}")
+                print(f"     Details: {item['detail']}")
+            for finding in insights["fallback_findings"]:
+                print(f"  - [{finding['category']}] {finding['text']}")
             print(f"\nFinished early: {result['finished_early']}" + (f" ({result['finish_reason']})" if result["finish_reason"] else ""))
             download = client.get(status["downloads"]["notebook.ipynb"])
             print(f"Notebook download with its signed link: {download.status_code} ({len(download.content):,} bytes)")

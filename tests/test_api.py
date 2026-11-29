@@ -21,7 +21,7 @@ from backend.utils.metrics_log import MetricsLog, call_cost_usd
 from backend.utils.report_store import INTERRUPTED_MESSAGE, ReportStore, is_report_id, new_report_id, utc_now
 from backend.utils.signed_links import check_link, signed_link
 from backend.utils.upload_limit import UploadSizeLimit
-from tests.llm_fakes import ScriptedClient, answer
+from tests.llm_fakes import ScriptedClient, answer, make_response
 
 WEATHER_ANSWER = dict(
     rationale="Storm warnings are rare (4.1%), so the imbalance matters most.",
@@ -41,8 +41,25 @@ def metrics_for(store):
     return MetricsLog(os.path.join(store.root, "metrics", "runs.jsonl"))
 
 
-def make_client(store, answers=1, max_upload_bytes=None, queue_max=10):
-    client = ScriptedClient([answer(**WEATHER_ANSWER)] * answers)
+# What the insight writer says for the weather file in the tests that check it: one insight using the class-balance
+# fact, then the screener's "nothing to remove"
+WEATHER_INSIGHTS = [
+    answer(insights=[{
+        "category": "target_and_modelling",
+        "headline": "Storm warnings are rare: {F1.2} of {F1.3} days have one.",
+        "detail": "storm_warning: minority class 'yes' is {F1.1} of rows.",
+        "charts": [],
+    }]),
+    answer(flagged=[]),
+]
+INSIGHT_DECLINED = make_response("", stop_reason="refusal")
+
+
+def make_client(store, answers=1, max_upload_bytes=None, queue_max=10, insights=None):
+    """An app with a fake Claude: per upload, the planner's answer, then the insight writer declining
+    (so the report uses the tools' own lines) unless `insights` scripts its answers."""
+    per_upload = [answer(**WEATHER_ANSWER), *(insights or [INSIGHT_DECLINED])]
+    client = ScriptedClient(per_upload * answers)
     runner = JobRunner(store, client=client, queue_max=queue_max, metrics=metrics_for(store))
     kwargs = {} if max_upload_bytes is None else {"max_upload_bytes": max_upload_bytes}
     return TestClient(create_app(store, runner, **kwargs)), runner
@@ -79,6 +96,42 @@ def test_upload_answers_at_once_and_the_job_finishes(store):
     assert "owner" not in status
 
 
+def test_finished_job_holds_checked_insights(store):
+    client, runner = make_client(store, insights=WEATHER_INSIGHTS)
+    with client:
+        report_id = upload(client).json()["report_id"]
+        status = finished_status(client, runner, report_id)
+    insights = status["result"]["insights"]
+    assert insights["source"] == "llm"
+    (only,) = insights["insights"]
+    assert only["headline"] == "Storm warnings are rare: 14 of 340 days have one."  # numbers filled in by Python
+    assert only["fact_ids"] == ["F1"] and only["key_finding"] is True
+    assert insights["stats"]["screening"] == "done"
+    with open(os.path.join(store.folder(report_id), "analysis.json"), encoding="utf-8") as handle:
+        assert json.load(handle)["insights"]["insights"][0]["fact_ids"] == ["F1"]
+
+
+def test_declined_insights_still_give_a_report_with_the_tools_lines(store):
+    client, runner = make_client(store)
+    with client:
+        status = finished_status(client, runner, upload(client).json()["report_id"])
+    assert status["status"] == "done"
+    insights = status["result"]["insights"]
+    assert (insights["source"], insights["fallback_reason"]) == ("fallback", "the AI insight writer declined the request")
+    assert any(f["text"].startswith("class imbalance in storm_warning") for f in insights["fallback_findings"])
+
+
+def test_a_bug_in_the_insight_step_never_loses_the_report(store, monkeypatch):
+    def broken(*args, **kwargs):
+        raise KeyError("a bug")
+    monkeypatch.setattr("backend.utils.job_runner.generate_insights", broken)
+    client, runner = make_client(store)
+    with client:
+        status = finished_status(client, runner, upload(client).json()["report_id"])
+    assert status["status"] == "done"
+    assert status["result"]["insights"]["fallback_reason"] == "the insight step failed unexpectedly"
+
+
 def test_saved_files_include_the_cleaned_upload(store):
     client, runner = make_client(store)
     with client:
@@ -111,7 +164,7 @@ def test_unsupported_file_types_are_refused(store, name):
         ("[1, 2]", "must be a JSON object"),
         ('{"target_colum": "x"}', "target_colum: Extra inputs are not permitted"),
         ('{"hypothesis_count": 0}', "hypothesis_count"),
-        ('{"analysis_depth": "deep"}', "analysis_depth"),
+        ('{"analysis_depth": "full"}', "analysis_depth: Extra inputs are not permitted"),  # removed: always full
     ],
 )
 def test_bad_settings_are_refused_with_the_reason(store, config, message):
@@ -322,7 +375,18 @@ def test_each_finished_job_writes_one_metrics_line(store):
     assert line["planner"]["source"] == "planner" and line["planner"]["valid_first_try"] is True
     assert line["tools"] == {"ran": 6, "failed": [], "finished_early": False}
     assert 0 < line["tokens_est"]["summaries"] < line["tokens_est"]["payloads"]
-    assert {"planner", "total"} <= set(line["step_timings_ms"])
+    assert {"planner", "total", "insights"} <= set(line["step_timings_ms"])
+    assert line["insights"]["source"] == "fallback" and line["insights"]["kept"] == 0
+    assert line["insights"]["fallback_findings"] > 0
+
+
+def test_metrics_count_the_insight_calls_and_their_cost(store):
+    client, runner = make_client(store, insights=WEATHER_INSIGHTS)
+    with client:
+        finished_status(client, runner, upload(client).json()["report_id"])
+    (line,) = metrics_for(store).read()
+    assert line["llm"]["calls"] == 3  # planner, insight writer, screener
+    assert line["insights"]["kept"] == 1 and line["insights"]["first_try_valid"] == 1
 
 
 def test_metrics_line_holds_no_file_name_or_column_names(store):
