@@ -64,6 +64,7 @@ class CriticStats(BaseModel):
     removed: int = 0
     kept_unclear: int = 0
     repeats_removed: int = 0  # kept insights whose headline ended up the same as an earlier one's (counted in removed)
+    screened_out: int = 0  # reworded insights the screener then removed
     rewrites_refused: int = 0  # rewrites that failed the same checks as the insight writer's drafts
     reviews_unusable: int = 0  # reviews that weren't the right shape or named no shown insight
 
@@ -72,7 +73,10 @@ class CriticResult(BaseModel):
     """The insights after review (renumbered), what changed, and whether the report needs the note."""
 
     status: CriticStatus = "not_run"
-    insights: List[Insight] = Field(default_factory=list)
+    # The reviewed insights. Not saved with the result: the run's insight list is replaced by them, so storing
+    # them here too would keep two copies in analysis.json
+    insights: List[Insight] = Field(default_factory=list, exclude=True)
+    from_numbers: List[int] = Field(default_factory=list)  # for each reviewed insight, its number before the review
     show_note: bool = False  # "Some of these findings may need a closer look"
     changes: List[CriticChange] = Field(default_factory=list)
     llm_calls: List[LLMResponse] = Field(default_factory=list)

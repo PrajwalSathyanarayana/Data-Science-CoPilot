@@ -4,6 +4,7 @@ from typing import Dict, List, Optional
 from pydantic import BaseModel, Field, model_validator
 
 from .analysis_plan import AnalysisPlan
+from .critic import CriticResult
 from .insight import InsightResult
 from .llm_response import LLMResponse
 from .tool_result import ToolResult
@@ -29,6 +30,8 @@ class AnalysisRun(BaseModel):
     step_timings_ms: Dict[str, int] = Field(default_factory=dict)
     # The insight step's result: checked insights, or the tools' own lines if the AI step failed. None = not run
     insights: Optional[InsightResult] = None
+    # How the review of those insights went (the reviewed insights replace insights.insights). None = not run
+    critic: Optional[CriticResult] = None
 
     @model_validator(mode="after")
     def _reason_matches_flag(self) -> "AnalysisRun":
@@ -39,4 +42,8 @@ class AnalysisRun(BaseModel):
     @property
     def all_llm_calls(self) -> List[LLMResponse]:
         """Every Claude call for this upload: the planner's, then the agents' (for the cost and token totals)."""
-        return [*self.llm_calls, *(self.insights.llm_calls if self.insights is not None else [])]
+        return [
+            *self.llm_calls,
+            *(self.insights.llm_calls if self.insights is not None else []),
+            *(self.critic.llm_calls if self.critic is not None else []),
+        ]
