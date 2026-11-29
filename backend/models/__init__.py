@@ -3,7 +3,7 @@ from .compressed_context import CompressedContext
 from .analysis_plan import AnalysisPlan, PlannerAnswer, PlanResult, ProblemType, TargetCheck
 from .column_flag import ColumnFlag, FlagKind
 from .llm_response import LLMResponse
-from .analysis_run import AnalysisRun
+from .analysis_run import AnalysisRun, PdfStatus
 from .analyze_request import AnalyzeConfig, JobRecord, JobStatus
 from .critic import (
     CriticAnswer,
@@ -52,6 +52,7 @@ __all__ = [
     "FlagKind",
     "LLMResponse",
     "AnalysisRun",
+    "PdfStatus",
     "AnalyzeConfig",
     "JobRecord",
     "JobStatus",

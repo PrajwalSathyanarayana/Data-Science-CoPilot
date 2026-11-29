@@ -102,6 +102,12 @@ def run_line(
                 "blocked_by_python": run.suggestions.readiness.blocked_by_python,
                 **run.suggestions.stats.model_dump(),
             },
+            "pdf": None if run.pdf is None else {
+                "ok": run.pdf.ok,
+                "pages": run.pdf.pages,
+                "charts_placed": run.pdf.charts_placed,
+                "charts_failed": len(run.pdf.charts_failed),
+            },
             "critic": None if run.critic is None else {
                 "status": run.critic.status,
                 "show_note": run.critic.show_note,

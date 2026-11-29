@@ -4,7 +4,7 @@ Every report lives in its own folder, reports/<report_id>/:
 - job.json       the job's status (rewritten after every change, so it survives a restart)
 - analysis.json  everything the analysis produced
 - upload.parquet the cleaned upload, compressed (kept for the chart "download the data" button; never offered back)
-- other report files (notebook.ipynb, later report.md and report.pdf) written by their tools
+- other report files (notebook.ipynb, later report.pdf) written by their tools
 
 Report IDs and file names coming from a web address are never trusted: IDs must be in the exact format we
 create, file names must be on the REPORT_FILES list, and the final path must stay inside the reports folder.

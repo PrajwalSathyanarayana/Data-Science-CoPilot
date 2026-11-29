@@ -11,6 +11,16 @@ from .llm_response import LLMResponse
 from .tool_result import ToolResult
 
 
+class PdfStatus(BaseModel):
+    """How making report.pdf went. A failed PDF never fails the report: it just isn't offered for download."""
+
+    ok: bool
+    pages: int = 0
+    charts_placed: int = 0
+    charts_failed: List[str] = Field(default_factory=list)  # charts shown as "see the online report" instead
+    error: Optional[str] = None
+
+
 class AnalysisRun(BaseModel):
     """The plan, every tool result (failed ones included) and how the run went.
 
@@ -35,6 +45,7 @@ class AnalysisRun(BaseModel):
     critic: Optional[CriticResult] = None
     # "What to test next" and "Models to try" (or "Ways to find groups"). None = not run
     suggestions: Optional[HypothesisResult] = None
+    pdf: Optional[PdfStatus] = None  # None = not made yet
 
     @model_validator(mode="after")
     def _reason_matches_flag(self) -> "AnalysisRun":

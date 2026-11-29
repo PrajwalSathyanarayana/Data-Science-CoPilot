@@ -6,6 +6,7 @@ so a burst of uploads can't exhaust memory or the API budget. Every status chang
 never leaves a job looking like it's still running.
 """
 import logging
+import os
 import threading
 import time
 from concurrent.futures import Future, ThreadPoolExecutor, wait
@@ -18,14 +19,16 @@ from ..agents.hypothesis import generate_suggestions
 from ..agents.insight_generator import generate_insights
 from ..agents.orchestrator import run_analysis
 from ..config import ANALYSIS_QUEUE_MAX, ANALYSIS_WORKERS, DATASET_NAME_MAX_CHARS
-from ..models import AnalysisRun, AnalyzeConfig, CriticResult, HypothesisResult, InsightResult, JobRecord
+from ..models import AnalysisRun, AnalyzeConfig, CriticResult, HypothesisResult, InsightResult, JobRecord, PdfStatus
 from ..tools.notebook_generator import generate_notebook
 from .file_handler import FileLoadError, LoadedFile, load_file
 from .metrics_log import MetricsLog, run_line
+from .report_builder import build_pdf
 from .report_store import ReportStore, new_report_id, utc_now
 
 logger = logging.getLogger(__name__)
 
+PDF_FILE = "report.pdf"
 UNEXPECTED_ERROR = "Something went wrong while analysing this file. Please try again, or try a different file."
 
 
@@ -126,6 +129,9 @@ class JobRunner:
                 suggestions=run.suggestions,
             ))
 
+            self._update(job, step="writing the PDF report")
+            self._add_pdf(job, run)
+
             self._update(job, step="saving the report")
             self.store.save_upload(job.report_id, loaded.df)
             self.store.save_analysis(job.report_id, run)
@@ -191,6 +197,16 @@ class JobRunner:
             run.insights = before
             run.critic = CriticResult(status="skipped")
         run.step_timings_ms["critic"] = round((time.perf_counter() - started) * 1000)
+
+    def _add_pdf(self, job: JobRecord, run: AnalysisRun) -> None:
+        """Write report.pdf. A PDF that can't be made is recorded and the report finishes without it."""
+        started = time.perf_counter()
+        result = build_pdf(run, job.dataset_name, job.created_at, os.path.join(self.store.folder(job.report_id), PDF_FILE))
+        run.pdf = PdfStatus(ok=result.ok, pages=result.pages, charts_placed=result.charts_placed,
+                            charts_failed=result.charts_failed, error=result.error)
+        if not result.ok:
+            logger.warning("Job %s: the PDF couldn't be made: %s", job.report_id, result.error)
+        run.step_timings_ms["pdf"] = round((time.perf_counter() - started) * 1000)
 
     def _add_suggestions(self, job: JobRecord, run: AnalysisRun, loaded: LoadedFile, config: AnalyzeConfig) -> None:
         """Hypotheses and model suggestions. The step fills its own gaps with Python's basics; a bug in it is
