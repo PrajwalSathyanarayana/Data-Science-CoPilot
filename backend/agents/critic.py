@@ -45,7 +45,8 @@ Read every insight next to the facts and the plan. Report only insights with one
 - claims_cause: it says one thing causes another, when the facts only show they move together.
 - unclear: true, but confusing for the reader. For example a "normal range" below zero for something that is
   counted, a method name or a bracketed number in the headline, stiff wording such as "goes with" where
-  "tends to" reads better, or a sentence that is hard to follow.
+  "tends to" reads better, a mention of how the report was made (the planner, tools, checks or AI), or a sentence
+  that is hard to follow.
 - filler: true, but tells the reader nothing worth acting on, or says the same as another insight. For example
   "column A and column B are related" with nothing about what that means for the reader.
 For misreads_fact, claims_cause and unclear, give a rewrite of the headline, the detail, or both. Leave out a part
