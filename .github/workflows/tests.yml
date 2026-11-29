@@ -1,0 +1,60 @@
+# Runs every offline test and smoke script on each push and pull request, on Windows and Linux.
+# No real Claude calls: the tests use a scripted fake client, and the key below is a placeholder, so a call
+# that reached the real API by mistake would fail with "key rejected" instead of spending money.
+name: tests
+
+on:
+  push:
+  pull_request:
+
+# A newer push to the same branch cancels the run still going for an older one
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false  # a Windows failure shouldn't hide the Linux result, and the other way round
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    env:
+      ANTHROPIC_API_KEY: ci-placeholder-not-a-real-key
+      DOWNLOAD_SIGNING_KEY: ci-only-signing-key-not-used-anywhere-else
+      PYTHONIOENCODING: utf-8
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            requirements-dev.txt
+
+      - name: Install dependencies
+        run: python -m pip install -r requirements-dev.txt
+
+      - name: Unit and regression tests
+        run: python -m pytest tests/ -q
+
+      # Offline smoke scripts only. smoke_llm_client is left out: it makes real, paid calls
+      - name: Offline smoke scripts
+        shell: bash
+        run: |
+          set -e
+          for name in token_manager analysis_plan column_detection create_plan orchestrator api file_handler \
+                      dataset_inspector missing_value_analyzer correlation_analyzer outlier_analyzer \
+                      visualization_analyzer notebook_generator insight_context insight_checks insight_generator \
+                      critic_checks critic; do
+            echo "::group::smoke_$name"
+            python -m scripts.smoke.smoke_$name
+            echo "::endgroup::"
+          done

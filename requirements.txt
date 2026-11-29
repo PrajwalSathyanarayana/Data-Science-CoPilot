@@ -13,7 +13,6 @@ seaborn
 fpdf2
 nbformat
 pydantic>=2.0
-chromadb
 chardet
 pint==0.26.1
 openpyxl==3.1.5
