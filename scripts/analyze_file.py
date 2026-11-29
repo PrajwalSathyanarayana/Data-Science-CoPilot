@@ -63,7 +63,9 @@ def main() -> None:
         if status["status"] != "done":
             print(f"\nResult: {status['status'].upper()} - {status.get('error')}")
         else:
-            result = status["result"]
+            # The full results, read from the server's store: this script is a developer tool, so it shows the
+            # internals the website never receives
+            result = store.load_analysis(report_id)
             plan = result["plan"]
             print("\nPlan")
             print(f"  source: {plan['plan_source']}" + (f" ({plan['fallback_reason']})" if plan["fallback_reason"] else ""))

@@ -76,10 +76,13 @@ def main() -> None:
         jobs.wait_idle(120)
         status = client.get(f"/api/status/{report_id}").json()
         runner_out.check("final status", ("done", None), (status["status"], status["error"]))
-        runner_out.check("results", ANALYSIS_TOOLS, [t["tool_name"] for t in status["result"]["tool_results"]])
+        saved = store.load_analysis(report_id)  # the full results, kept on the server
+        runner_out.check("results", ANALYSIS_TOOLS, [t["tool_name"] for t in saved["tool_results"]])
         runner_out.check("insights: the tools' own lines when the AI step declines",
-                         ("fallback", True), (status["result"]["insights"]["source"], len(status["result"]["insights"]["fallback_findings"]) > 0))
-        runner_out.check("files offered", ["analysis.json", "notebook.ipynb", "report.pdf"], sorted(status["downloads"]))
+                         ("findings", True), (status["result"]["findings_kind"], len(status["result"]["findings"]) > 0))
+        runner_out.check("the website gets no internals", (False, False),
+                         ("llm_calls" in json.dumps(status["result"]), "tool_results" in status["result"]))
+        runner_out.check("files offered (analysis.json stays on the server)", ["notebook.ipynb", "report.pdf"], sorted(status["downloads"]))
         runner_out.check("files saved", ["analysis.json", "job.json", "notebook.ipynb", "report.pdf", "upload.parquet"],
                          sorted(os.listdir(store.folder(report_id))))
         runner_out.check("signed download works", 200, client.get(status["downloads"]["notebook.ipynb"]).status_code)
@@ -92,7 +95,7 @@ def main() -> None:
         for name, rid in ids.items():
             final = client.get(f"/api/status/{rid}").json()
             runner_out.check(f"{name}: done, all 6 results", ("done", 6),
-                             (final["status"], len(final["result"]["tool_results"])))
+                             (final["status"], len(store.load_analysis(rid)["tool_results"])))
 
         runner_out.section("refused uploads")
         runner_out.check("unsupported type (.txt)", 400,

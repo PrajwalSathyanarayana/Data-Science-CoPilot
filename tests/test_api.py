@@ -72,6 +72,11 @@ def upload(client, data=WEATHER, name="weather_ddmm.csv", config=None):
     return client.post("/api/analyze", files={"file": (name, data)}, data={"config": json.dumps(config or {})})
 
 
+def full(store, status):
+    """The full results saved on the server (analysis.json): the internals the website never receives."""
+    return store.load_analysis(status["report_id"])
+
+
 def finished_status(client, runner, report_id):
     assert runner.wait_idle(60)
     return client.get(f"/api/status/{report_id}").json()
@@ -90,12 +95,12 @@ def test_upload_answers_at_once_and_the_job_finishes(store):
 
         status = finished_status(client, runner, report_id)
     assert (status["status"], status["step"], status["error"]) == ("done", "done", None)
-    assert [t["tool_name"] for t in status["result"]["tool_results"]] == [
+    assert [t["tool_name"] for t in full(store, status)["tool_results"]] == [
         "dataset_inspector", "missing_value_analyzer", "outlier_analyzer", "correlation_analyzer",
         "visualization_analyzer", "notebook_generator",
     ]
     assert status["result"]["plan"]["target_column"] == "storm_warning"
-    assert set(status["downloads"]) == {"analysis.json", "notebook.ipynb", "report.pdf"}
+    assert set(status["downloads"]) == {"notebook.ipynb", "report.pdf"}  # analysis.json stays on the server
     assert "owner" not in status
 
 
@@ -104,7 +109,7 @@ def test_finished_job_holds_checked_insights(store):
     with client:
         report_id = upload(client).json()["report_id"]
         status = finished_status(client, runner, report_id)
-    insights = status["result"]["insights"]
+    insights = full(store, status)["insights"]
     assert insights["source"] == "llm"
     (only,) = insights["insights"]
     assert only["headline"] == "Storm warnings are rare: 14 of 340 days have one."  # numbers filled in by Python
@@ -125,7 +130,7 @@ def test_the_review_rewords_an_insight_and_the_new_wording_is_screened(store):
     client, runner = make_client(store, insights=scripted)
     with client:
         status = finished_status(client, runner, upload(client).json()["report_id"])
-    result = status["result"]
+    result = full(store, status)
     (only,) = result["insights"]["insights"]
     assert only["headline"] == "Storm warnings are rare: only 14 of 340 days have one, so a model must not just say no."
     critic = result["critic"]
@@ -140,7 +145,7 @@ def test_a_review_that_removes_every_insight_gives_the_tools_lines(store):
     client, runner = make_client(store, insights=scripted)
     with client:
         status = finished_status(client, runner, upload(client).json()["report_id"])
-    insights = status["result"]["insights"]
+    insights = full(store, status)["insights"]
     assert (insights["source"], insights["fallback_reason"]) == ("fallback", "every AI-written insight was removed by the review")
     assert insights["fallback_findings"]
 
@@ -153,8 +158,8 @@ def test_a_bug_in_the_review_keeps_the_writers_insights(store, monkeypatch):
     with client:
         status = finished_status(client, runner, upload(client).json()["report_id"])
     assert status["status"] == "done"
-    assert status["result"]["insights"]["insights"][0]["headline"] == "Storm warnings are rare: 14 of 340 days have one."
-    assert status["result"]["critic"]["status"] == "skipped"
+    assert full(store, status)["insights"]["insights"][0]["headline"] == "Storm warnings are rare: 14 of 340 days have one."
+    assert full(store, status)["critic"]["status"] == "skipped"
 
 
 def test_finished_job_holds_hypotheses_and_real_models(store):
@@ -168,7 +173,7 @@ def test_finished_job_holds_hypotheses_and_real_models(store):
     client, runner = make_client(store, suggestions=[reply, answer(models=[])])
     with client:
         status = finished_status(client, runner, upload(client, config={"hypothesis_count": 2, "model_rec_count": 2}).json()["report_id"])
-    suggestions = status["result"]["suggestions"]
+    suggestions = full(store, status)["suggestions"]
     assert suggestions["section"] == "models" and suggestions["hypotheses_source"] == "llm"
     assert [m["class_name"] for m in suggestions["models"]] == ["LogisticRegression"]  # the made-up one was dropped
     assert suggestions["models"][0]["display_name"] == "Logistic regression"
@@ -178,7 +183,7 @@ def test_declined_suggestions_still_give_python_basics(store):
     client, runner = make_client(store)
     with client:
         status = finished_status(client, runner, upload(client).json()["report_id"])
-    suggestions = status["result"]["suggestions"]
+    suggestions = full(store, status)["suggestions"]
     assert (suggestions["hypotheses_source"], suggestions["models_source"]) == ("fallback", "fallback")
     assert [m["class_name"] for m in suggestions["models"]] == ["LogisticRegression"]
 
@@ -191,7 +196,7 @@ def test_a_bug_in_the_suggestion_step_never_loses_the_report(store, monkeypatch)
     with client:
         status = finished_status(client, runner, upload(client).json()["report_id"])
     assert status["status"] == "done"
-    assert status["result"]["suggestions"]["fallback_reason"] == "the suggestion step failed unexpectedly"
+    assert full(store, status)["suggestions"]["fallback_reason"] == "the suggestion step failed unexpectedly"
 
 
 def test_declined_insights_still_give_a_report_with_the_tools_lines(store):
@@ -199,7 +204,7 @@ def test_declined_insights_still_give_a_report_with_the_tools_lines(store):
     with client:
         status = finished_status(client, runner, upload(client).json()["report_id"])
     assert status["status"] == "done"
-    insights = status["result"]["insights"]
+    insights = full(store, status)["insights"]
     assert (insights["source"], insights["fallback_reason"]) == ("fallback", "the AI insight writer declined the request")
     assert any(f["text"].startswith("class imbalance in storm_warning") for f in insights["fallback_findings"])
 
@@ -212,7 +217,23 @@ def test_a_bug_in_the_insight_step_never_loses_the_report(store, monkeypatch):
     with client:
         status = finished_status(client, runner, upload(client).json()["report_id"])
     assert status["status"] == "done"
-    assert status["result"]["insights"]["fallback_reason"] == "the insight step failed unexpectedly"
+    assert full(store, status)["insights"]["fallback_reason"] == "the insight step failed unexpectedly"
+
+
+def test_the_website_gets_the_public_report_and_none_of_the_internals(store):
+    client, runner = make_client(store, insights=WEATHER_INSIGHTS)
+    with client:
+        status = finished_status(client, runner, upload(client).json()["report_id"])
+    result = status["result"]
+    assert result["findings_kind"] == "insights" and result["plan"]["target_column"] == "storm_warning"
+    assert result["insights"][0]["headline"] == "Storm warnings are rare: 14 of 340 days have one."
+    assert result["charts"] and result["pdf_available"] is True
+    text = json.dumps(result)
+    for hidden in ("llm_calls", "input_tokens", "cost_usd", "claude-", "fact_ids", "tagged_", "before_headline",
+                   "fallback_reason", "first_try_valid", "step_timings_ms", "tool_results", "screening"):
+        assert hidden not in text, hidden
+    saved = full(store, status)  # all of it is still on the server
+    assert saved["llm_calls"] and saved["insights"]["insights"][0]["fact_ids"] == ["F1"]
 
 
 def test_saved_files_include_the_cleaned_upload(store):
@@ -500,29 +521,28 @@ def finished_report(store):
 
 def test_signed_link_downloads_the_file(finished_report):
     client, _, downloads = finished_report
-    response = client.get(downloads["analysis.json"])
-    assert response.status_code == 200
-    assert json.loads(response.content)["plan"]["target_column"] == "storm_warning"
+    response = client.get(downloads["report.pdf"])
+    assert response.status_code == 200 and response.content.startswith(b"%PDF")
 
 
 def test_link_without_signature_is_refused(finished_report):
     client, report_id, _ = finished_report
-    assert client.get(f"/api/download/{report_id}/analysis.json").status_code == 403
+    assert client.get(f"/api/download/{report_id}/report.pdf").status_code == 403
 
 
 def test_link_for_another_file_is_refused(finished_report):
     client, _, downloads = finished_report
-    assert client.get(downloads["notebook.ipynb"].replace("notebook.ipynb", "analysis.json")).status_code == 403
+    assert client.get(downloads["notebook.ipynb"].replace("notebook.ipynb", "report.pdf")).status_code == 403
 
 
 def test_expired_link_says_so(finished_report):
     client, report_id, _ = finished_report
-    old = signed_link(report_id, "analysis.json", now=time.time() - 7200)
+    old = signed_link(report_id, "report.pdf", now=time.time() - 7200)
     response = client.get(old)
     assert response.status_code == 410 and "expired" in response.json()["detail"]
 
 
-@pytest.mark.parametrize("filename", ["job.json", "upload.parquet", ".env"])
+@pytest.mark.parametrize("filename", ["analysis.json", "job.json", "upload.parquet", ".env"])
 def test_signed_links_to_files_not_on_the_list_get_404(finished_report, filename):
     client, report_id, _ = finished_report
     assert client.get(signed_link(report_id, filename)).status_code == 404
@@ -546,7 +566,7 @@ def test_signature_checks():
 def test_store_refuses_anything_but_our_ids(store, bad):
     with pytest.raises(ValueError):
         store.folder(bad)
-    assert store.file_path(bad, "analysis.json") is None
+    assert store.file_path(bad, "report.pdf") is None
 
 
 def _job(report_id, step="running"):
