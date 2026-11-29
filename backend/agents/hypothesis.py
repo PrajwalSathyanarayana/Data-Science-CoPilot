@@ -33,7 +33,7 @@ from ..models import (
 )
 from ..models.analysis_plan import cut_text
 from ..utils.formatting import format_number
-from ..utils.llm_client import LLMCallError, LLMCutOffError, call_llm, json_object_text
+from ..utils.llm_client import LLMCallError, LLMCutOffError, LLMRefusalError, call_llm, json_object_text
 from ..utils.token_manager import estimate_tokens
 from .hypothesis_checks import ItemCheck, check_caution, check_hypothesis, check_model, to_hypothesis, to_model
 from .insight_context import FactSheet, build_fact_sheet
@@ -235,7 +235,13 @@ def generate_suggestions(
     try:
         answer = _first_answer(message, client, result.llm_calls)
     except (LLMCallError, ValueError) as exc:
-        reason = str(exc) if isinstance(exc, ValueError) else "the AI could not write the suggestions"
+        # Declining and being unreachable are told apart: only the second counts as our failure (it is refunded)
+        if isinstance(exc, ValueError):
+            reason = str(exc)
+        elif isinstance(exc, LLMRefusalError):
+            reason = "the AI suggestions writer declined the request"
+        else:
+            reason = "the AI suggestions writer could not be reached"
         logger.warning("Suggestions fallback: %s", reason)
         return _with_fallbacks(result, run, kind, hypothesis_count, reason, need_hypotheses=True, need_models=True)
 

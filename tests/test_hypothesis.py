@@ -279,7 +279,7 @@ def test_refusal_gives_python_basics_with_target_links_first(shop):
     run, df, _, _ = shop
     result, _ = suggest(run, df, make_response("", stop_reason="refusal"))
     assert (result.hypotheses_source, result.models_source) == ("fallback", "fallback")
-    assert result.fallback_reason == "the AI could not write the suggestions"
+    assert result.fallback_reason == "the AI suggestions writer declined the request"
     assert result.hypotheses[0].statement == "delivery_days and returned are linked: delivery_days is higher when returned is 'yes'."
     assert "refund_issued" not in " ".join(h.statement for h in result.hypotheses)  # the copy isn't an idea to test
     assert [m.class_name for m in result.models] == ["LogisticRegression"]
@@ -288,7 +288,9 @@ def test_refusal_gives_python_basics_with_target_links_first(shop):
 def test_api_failure_and_unusable_answers_give_python_basics(shop):
     run, df, _, _ = shop
     error = anthropic.InternalServerError("overloaded", response=httpx2.Response(529, request=API_REQUEST), body=None)
-    assert suggest(run, df, error)[0].hypotheses_source == "fallback"
+    unreachable = suggest(run, df, error)[0]
+    assert unreachable.hypotheses_source == "fallback"
+    assert unreachable.fallback_reason == "the AI suggestions writer could not be reached"  # refunded, unlike declining
     unusable = suggest(run, df, make_response("Some ideas."), make_response('{"hypotheses": "none"}'))[0]
     assert unusable.fallback_reason.startswith("the AI answer was unusable twice")
 
