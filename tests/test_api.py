@@ -311,22 +311,148 @@ def test_busy_server_asks_to_try_again(store):
 
 # --- failed jobs ---
 
-def test_unknown_target_column_fails_with_a_clear_message(store):
+def test_a_target_not_in_the_file_is_refused_before_any_job(store):
     client, runner = make_client(store, answers=0)
     with client:
-        report_id = upload(client, config={"target_column": "nope"}).json()["report_id"]
-        status = finished_status(client, runner, report_id)
-    assert status["status"] == "failed"
-    assert status["error"] == "The target column 'nope' is not in this file."
+        response = upload(client, config={"target_column": "nope"})
+    assert response.status_code == 400
+    assert response.json()["detail"] == "The column 'nope' can't be predicted: it isn't a column in this file."
+    assert [n for n in os.listdir(store.root) if is_report_id(n)] == []  # no job folder was made
 
 
-def test_unreadable_file_fails_with_the_loaders_message(store):
-    client, runner = make_client(store, answers=0)
+def test_a_target_that_cant_be_predicted_is_refused_with_the_reason(store):
+    client, _ = make_client(store, answers=0)
+    shop = open("tests/sample_data/shop_orders.csv", "rb").read()
     with client:
-        report_id = upload(client, data=b"only,a,header\n").json()["report_id"]
-        status = finished_status(client, runner, report_id)
-    assert status["status"] == "failed"
-    assert status["error"] and status["error"] != UNEXPECTED_ERROR
+        response = upload(client, data=shop, name="shop_orders.csv", config={"target_column": "order_id"})
+    assert response.status_code == 400
+    assert response.json()["detail"] == (
+        "The column 'order_id' can't be predicted: it looks like an ID (a different value in every row).")
+
+
+def test_every_blocked_reason_reads_as_a_sentence(store):
+    # The detail is "...: it <reason>.", so each reason must read after "it"
+    client, _ = make_client(store, answers=0)
+    shop = open("tests/sample_data/shop_orders.csv", "rb").read()
+    with client:
+        details = [upload(client, data=shop, name="shop_orders.csv", config={"target_column": c}).json()["detail"]
+                   for c in ("order_id", "order_date", "notes", "gift_wrap")]
+    assert [d.split(": it ", 1)[1] for d in details] == [
+        "looks like an ID (a different value in every row).",
+        "holds dates.",
+        "holds text with 300 different values: free text or an ID.",
+        "has only one value.",
+    ]
+
+
+def test_a_target_with_a_warning_is_allowed(store):
+    client, runner = make_client(store, answers=1)
+    shop = open("tests/sample_data/shop_orders.csv", "rb").read()
+    with client:
+        response = upload(client, data=shop, name="shop_orders.csv", config={"target_column": "loyalty_points"})
+        assert response.status_code == 202
+        runner.wait_idle(60)
+
+
+def test_unreadable_file_is_refused_with_the_loaders_message(store):
+    client, _ = make_client(store, answers=0)
+    with client:
+        response = upload(client, data=b"only,a,header\n")
+    assert response.status_code == 400
+    assert response.json()["detail"] and response.json()["detail"] != UNEXPECTED_ERROR
+
+
+# --- the quick file check (POST /api/preview) ---
+
+def preview(client, data, name):
+    return client.post("/api/preview", files={"file": (name, data)})
+
+
+def test_preview_lists_every_column_as_a_target_with_reasons(store):
+    client, _ = make_client(store, answers=0)
+    with client:
+        body = preview(client, open("tests/sample_data/shop_orders.csv", "rb").read(), "shop_orders.csv").json()
+    assert (body["rows"], body["columns"], body["questions"]) == (300, 18, [])
+    levels = {t["column"]: t["level"] for t in body["targets"]}
+    assert [c for c, level in levels.items() if level == "blocked"] == ["order_id", "order_date", "notes", "gift_wrap"]
+    assert sorted(c for c, level in levels.items() if level == "warning") == [
+        "basket_items", "delivery_days", "loyalty_points", "support_calls"]
+    returned = next(t for t in body["targets"] if t["column"] == "returned")
+    assert (returned["level"], returned["problem_type"]) == ("ok", "Classification")
+    loyalty = next(t for t in body["targets"] if t["column"] == "loyalty_points")
+    assert loyalty["warnings"] == ["missing in 280 of 300 rows (93.3%), so a model could only learn from 20 rows"]
+
+
+def test_analysis_reuses_the_previewed_file(store):
+    client, runner = make_client(store)
+    with client:
+        preview_id = preview(client, WEATHER, "weather_ddmm.csv").json()["preview_id"]
+        response = client.post("/api/analyze", data={"preview_id": preview_id, "config": json.dumps({"date_dayfirst": True})})
+        assert response.status_code == 202
+        status = finished_status(client, runner, response.json()["report_id"])
+    assert status["status"] == "done" and status["result"]["plan"]["target_column"] == "storm_warning"
+
+
+def test_an_unknown_or_expired_preview_is_refused(store, monkeypatch):
+    client, _ = make_client(store, answers=0)
+    with client:
+        assert client.post("/api/analyze", data={"preview_id": new_report_id()}).status_code == 404
+        assert client.post("/api/analyze", data={"preview_id": "../../etc"}).status_code == 404
+        preview_id = preview(client, WEATHER, "weather_ddmm.csv").json()["preview_id"]
+        later = utc_now() + __import__("datetime").timedelta(hours=2)
+        monkeypatch.setattr("backend.utils.report_store.utc_now", lambda: later)
+        response = client.post("/api/analyze", data={"preview_id": preview_id})
+    assert response.status_code == 404 and "expired" in response.json()["detail"]
+
+
+def test_expired_previews_are_deleted(store, monkeypatch):
+    client, _ = make_client(store, answers=0)
+    with client:
+        preview(client, WEATHER, "weather_ddmm.csv")
+    later = utc_now() + __import__("datetime").timedelta(hours=2)
+    monkeypatch.setattr("backend.utils.report_store.utc_now", lambda: later)
+    assert store.delete_expired_previews() == 1
+    assert os.listdir(os.path.join(store.root, "previews")) == []
+
+
+def test_file_and_preview_id_are_not_both_accepted(store):
+    client, _ = make_client(store, answers=0)
+    with client:
+        both = client.post("/api/analyze", files={"file": ("w.csv", WEATHER)}, data={"preview_id": new_report_id()})
+        neither = client.post("/api/analyze", data={"config": "{}"})
+    assert both.status_code == neither.status_code == 400
+    assert both.json()["detail"] == "Send either the file or the preview_id from /api/preview, not both."
+
+
+def test_preview_asks_about_day_month_order_only_when_the_dates_cant_tell(store):
+    rows = "\n".join(f"0{d}/0{m}/2026,{d * m}" for d in range(1, 10) for m in range(1, 10))
+    client, _ = make_client(store, answers=0)
+    with client:
+        ambiguous = preview(client, f"when,amount\n{rows}\n".encode(), "a.csv").json()
+        clear = preview(client, WEATHER, "weather_ddmm.csv").json()
+    (question,) = ambiguous["questions"]
+    assert (question["kind"], question["setting"], question["options"]) == ("date_order", "date_dayfirst", ["day_first", "month_first"])
+    assert question["columns"] == ["when"] and question["example"] == "01/01/2026"
+    assert clear["questions"] == []
+
+
+def test_preview_asks_which_unit_to_keep_for_mixed_units(store):
+    temps = ["21C", "70F", "19C", "68F", "22C", "20C"] * 10
+    data = "reading,site\n" + "\n".join(f"{t},{i % 3}" for i, t in enumerate(temps)) + "\n"
+    client, _ = make_client(store, answers=0)
+    with client:
+        body = preview(client, data.encode(), "temps.csv").json()
+    (question,) = body["questions"]
+    assert (question["kind"], question["setting"]) == ("unit", "units.reading")
+    assert question["options"] == ["C", "F"]
+
+
+def test_preview_checks_type_size_and_unreadable_files(store):
+    client, _ = make_client(store, answers=0, max_upload_bytes=1000)
+    with client:
+        assert preview(client, b"x", "notes.txt").status_code == 400
+        assert preview(client, b"a,b\n" + b"1,2\n" * 500, "big.csv").status_code == 413
+        assert preview(client, b"only,a,header\n", "h.csv").status_code == 400
 
 
 def test_unexpected_errors_never_reach_the_user(store, monkeypatch):
@@ -538,17 +664,13 @@ def test_metrics_line_holds_no_file_name_or_column_names(store):
     assert not any(name in text for name in ("storm_warning", "rainfall_mm", "observed_on"))
 
 
-def test_failed_jobs_are_logged_with_the_kind_of_failure(store):
+def test_refused_uploads_start_no_job_and_log_nothing(store):
     client, runner = make_client(store, answers=0)
     with client:
         upload(client, data=b"only,a,header\n")
-        runner.wait_idle(60)
         upload(client, config={"target_column": "nope"})
         runner.wait_idle(60)
-    lines = metrics_for(store).read()
-    assert [(l["status"], l["failure"]) for l in lines] == [("failed", "file_unreadable"), ("failed", "unknown_target")]
-    assert lines[0]["file"]["rows"] is None and lines[1]["file"]["rows"] == 340
-    assert "llm" not in lines[0]
+    assert metrics_for(store).read() == []  # refused before queueing: nothing ran, nothing was spent
 
 
 def test_cost_uses_the_answering_models_price():

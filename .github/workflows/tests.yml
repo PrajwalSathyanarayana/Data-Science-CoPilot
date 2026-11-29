@@ -53,7 +53,7 @@ jobs:
           for name in token_manager analysis_plan column_detection create_plan orchestrator api file_handler \
                       dataset_inspector missing_value_analyzer correlation_analyzer outlier_analyzer \
                       visualization_analyzer notebook_generator insight_context insight_checks insight_generator \
-                      critic_checks critic hypothesis; do
+                      critic_checks critic hypothesis file_check; do
             echo "::group::smoke_$name"
             python -m scripts.smoke.smoke_$name
             echo "::endgroup::"
