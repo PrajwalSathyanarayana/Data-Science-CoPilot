@@ -54,7 +54,7 @@ def test_charts_follow_the_findings_in_report_order(orders):
 def test_summary_lists_chart_ids_and_titles_for_the_llm(orders):
     lines = orders.summary.splitlines()
     assert lines[0] == "Charts (34) - refer to a chart by its id:"
-    assert "- rel_6: Average order_value per region" in lines
+    assert "- rel_6: Average order value per region" in lines  # readable names, lowercase mid-title
     assert estimate_tokens(orders.summary) <= TOOL_SUMMARY_MAX_TOKENS
 
 
@@ -64,7 +64,7 @@ def test_whole_report_is_small(orders):
 
 def test_leakage_pair_caption(orders):
     assert chart(orders, "rel_2")["caption"] == (
-        "1.00 (phi); 'yes' in refund_issued is more common when returned is 'yes'; "
+        "returned & refund_issued: 1.00 (phi); 'yes' in refund_issued is more common when returned is 'yes'; "
         "near-duplicate involving the target: possible leakage"
     )
 
@@ -88,13 +88,13 @@ def test_extreme_row_is_marked_on_the_scatter(orders):
 
 def test_box_plot_uses_the_outlier_tools_range(orders):
     box = chart(orders, "box_1")
-    assert box["caption"] == "1 outlier(s) (0.33%), normal range 1 to 12"  # not -4: baskets start at 1
+    assert box["caption"] == "basket_items: 1 outlier(s) (0.33%), normal range 1 to 12"  # not -4: baskets start at 1
     assert box["figure"]["data"][1]["y"] == [200.0]
 
 
 def test_text_dates_get_a_time_chart_and_the_target_over_time(orders):
-    assert chart(orders, "time_1")["caption"] == "300 dated rows from 2024-01-01 to 2024-10-26, counted per week"
-    assert chart(orders, "time_2")["title"] == "% of rows where returned is 'yes' per week over order_date"
+    assert chart(orders, "time_1")["caption"] == "order_date: 300 dated rows from 2024-01-01 to 2024-10-26, counted per week"
+    assert chart(orders, "time_2")["title"] == "% of rows where returned is 'yes' per week over order date"
 
 
 def test_distributions_skip_ids_and_free_text(orders):
@@ -112,12 +112,12 @@ def test_missing_together_grid():
 
 def test_day_first_dates_are_read_the_same_way_as_the_planner():
     result = run_all(load("weather_ddmm.csv"), dayfirst=True)
-    assert chart(result, "time_1")["caption"] == "340 dated rows from 2022-01-01 to 2022-12-06, counted per week"
+    assert chart(result, "time_1")["caption"] == "observed_on: 340 dated rows from 2022-01-01 to 2022-12-06, counted per week"
 
 
 def test_target_class_balance():
     result = run_all(load("hospital.xlsx"), target="readmitted")
-    assert chart(result, "balance_1")["caption"] == "smallest group '1': 11.8% (20 of 170 rows)"
+    assert chart(result, "balance_1")["caption"] == "readmitted: smallest group '1': 11.8% (20 of 170 rows)"
 
 
 # --- size: charts carry counts, not rows ---
@@ -219,3 +219,37 @@ def test_parse_date_column_follows_day_first_setting():
 def test_parse_date_column_keeps_real_dates():
     series = pd.Series(pd.date_range("2024-01-01", periods=3))
     assert parse_date_column(series).equals(series)
+
+
+# ---------------------------------------------------------------------------
+# Readable column names in titles and axes
+# ---------------------------------------------------------------------------
+
+def orders_inputs():
+    """The shop file and its tools' payloads, for building charts with different labels."""
+    df = load("shop_orders.csv")
+    results = (analyze_missing_values(df), analyze_correlations(df, "returned"), analyze_outliers(df, "returned"))
+    return df, {r.tool_name: r.payload for r in results if r.success}
+
+
+def test_titles_and_axes_use_the_planners_labels_and_captions_keep_the_real_name(orders):
+    df, payloads = orders_inputs()
+    labels = {"order_value_cad": "Order value (CAD)", "basket_items": "Items in basket"}
+    result = analyze_visualizations(df, tool_payloads=payloads, column_labels=labels)
+    charts = {c["id"]: c for c in result.payload["charts"]}
+    scatter = next(c for c in charts.values() if set(c["columns"]) == {"order_value", "order_value_cad"})
+    assert scatter["title"] == "Order value (CAD) vs order value (scatter)"
+    assert scatter["figure"]["layout"]["yaxis"]["title"]["text"] == "Order value (CAD)"
+    assert scatter["caption"].startswith("order_value & order_value_cad: ")
+    box = next(c for c in charts.values() if c["kind"] == "box")
+    assert box["title"] == "Outliers in items in basket (box plot)"
+    assert box["columns"] == ["basket_items"]  # the real name, for matching
+
+
+def test_labels_never_leak_between_analyses(orders):
+    df, payloads = orders_inputs()
+    analyze_visualizations(df, tool_payloads=payloads, column_labels={"basket_items": "Items in basket"})
+    plain = analyze_visualizations(df, tool_payloads=payloads)
+    box = next(c for c in plain.payload["charts"] if c["kind"] == "box")
+    assert box["title"] == "Outliers in basket items (box plot)"  # back to the tidied name
+

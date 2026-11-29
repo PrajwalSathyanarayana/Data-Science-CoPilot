@@ -42,6 +42,10 @@ jobs:
       - name: Install dependencies
         run: python -m pip install -r requirements-dev.txt
 
+      # Plotly's chart export for the PDF report runs a headless Chrome; this fetches the one Kaleido expects
+      - name: Install the headless Chrome for chart export
+        run: python -c "import plotly.io as pio; print(pio.get_chrome())"
+
       - name: Unit and regression tests
         run: python -m pytest tests/ -q
 
@@ -53,7 +57,7 @@ jobs:
           for name in token_manager analysis_plan column_detection create_plan orchestrator api file_handler \
                       dataset_inspector missing_value_analyzer correlation_analyzer outlier_analyzer \
                       visualization_analyzer notebook_generator insight_context insight_checks insight_generator \
-                      critic_checks critic hypothesis file_check; do
+                      critic_checks critic hypothesis file_check report_builder; do
             echo "::group::smoke_$name"
             python -m scripts.smoke.smoke_$name
             echo "::endgroup::"

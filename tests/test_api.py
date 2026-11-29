@@ -95,7 +95,7 @@ def test_upload_answers_at_once_and_the_job_finishes(store):
         "visualization_analyzer", "notebook_generator",
     ]
     assert status["result"]["plan"]["target_column"] == "storm_warning"
-    assert set(status["downloads"]) == {"analysis.json", "notebook.ipynb"}
+    assert set(status["downloads"]) == {"analysis.json", "notebook.ipynb", "report.pdf"}
     assert "owner" not in status
 
 
@@ -220,7 +220,7 @@ def test_saved_files_include_the_cleaned_upload(store):
     with client:
         report_id = upload(client).json()["report_id"]
         finished_status(client, runner, report_id)
-    assert sorted(os.listdir(store.folder(report_id))) == ["analysis.json", "job.json", "notebook.ipynb", "upload.parquet"]
+    assert sorted(os.listdir(store.folder(report_id))) == ["analysis.json", "job.json", "notebook.ipynb", "report.pdf", "upload.parquet"]
     assert len(pd.read_parquet(os.path.join(store.folder(report_id), "upload.parquet"))) == len(load_file(WEATHER, "w.csv").df)
 
 

@@ -79,8 +79,8 @@ def main() -> None:
         runner_out.check("results", ANALYSIS_TOOLS, [t["tool_name"] for t in status["result"]["tool_results"]])
         runner_out.check("insights: the tools' own lines when the AI step declines",
                          ("fallback", True), (status["result"]["insights"]["source"], len(status["result"]["insights"]["fallback_findings"]) > 0))
-        runner_out.check("files offered", ["analysis.json", "notebook.ipynb"], sorted(status["downloads"]))
-        runner_out.check("files saved", ["analysis.json", "job.json", "notebook.ipynb", "upload.parquet"],
+        runner_out.check("files offered", ["analysis.json", "notebook.ipynb", "report.pdf"], sorted(status["downloads"]))
+        runner_out.check("files saved", ["analysis.json", "job.json", "notebook.ipynb", "report.pdf", "upload.parquet"],
                          sorted(os.listdir(store.folder(report_id))))
         runner_out.check("signed download works", 200, client.get(status["downloads"]["notebook.ipynb"]).status_code)
 

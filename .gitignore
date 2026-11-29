@@ -12,3 +12,4 @@ reports/*
 
 # Measurements from analyses (sizes, timings, tokens, cost): local only
 metrics/
+report_preview.pdf

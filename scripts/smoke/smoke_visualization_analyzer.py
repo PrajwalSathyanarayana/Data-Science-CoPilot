@@ -43,13 +43,13 @@ def main() -> None:
     runner.check("report under 60 KB", True, size_kb < 60)
     runner.check(
         "leakage pair chart caption",
-        "1.00 (phi); 'yes' in refund_issued is more common when returned is 'yes'; near-duplicate involving the target: possible leakage",
+        "returned & refund_issued: 1.00 (phi); 'yes' in refund_issued is more common when returned is 'yes'; near-duplicate involving the target: possible leakage",
         charts["rel_2"]["caption"],
     )
     flagged = next(t for t in charts["rel_5"]["figure"]["data"] if t["name"] == "flagged outliers")
     runner.check("200-item order marked on the scatter", ([200.0], [60.0]), (flagged["x"], flagged["y"]))
     runner.check("U-shape drawn with band averages", "average per band", charts["rel_12"]["figure"]["data"][-1]["name"])
-    runner.check("dates stored as text get a time chart", "300 dated rows from 2024-01-01 to 2024-10-26, counted per week", charts["time_1"]["caption"])
+    runner.check("dates stored as text get a time chart", "order_date: 300 dated rows from 2024-01-01 to 2024-10-26, counted per week", charts["time_1"]["caption"])
 
     runner.section("Large file: 75,000 rows, one extreme row")
     rng = np.random.default_rng(0)
