@@ -166,6 +166,11 @@ INSIGHT_DETAIL_MAX_CHARS = 400 # technical detail, after the numbers are filled 
 INSIGHT_CHARTS_MAX = 3 # existing charts linked to one insight
 INSIGHT_CHART_REQUESTS_MAX = 5 # new charts the LLM may ask for in one report (each is a column pair)
 
+# Critic. It reviews the wording only (Python already filled in and checked every number)
+CRITIC_ROUNDS = 2 # round 2 re-reads only the insights reworded in round 1
+CRITIC_NOTE_MIN_UNCLEAR = 2 # the "may need a closer look" note needs at least this many still-unclear insights...
+CRITIC_NOTE_MIN_SHARE = 0.5 # ...and more than this share of the insights shown
+
 
 ALLOWED_FILE_TYPE = ['csv', 'xlsx', 'xls']
 

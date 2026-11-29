@@ -5,6 +5,15 @@ from .column_flag import ColumnFlag, FlagKind
 from .llm_response import LLMResponse
 from .analysis_run import AnalysisRun
 from .analyze_request import AnalyzeConfig, JobRecord, JobStatus
+from .critic import (
+    CriticAnswer,
+    CriticChange,
+    CriticOutcome,
+    CriticProblem,
+    CriticResult,
+    CriticReview,
+    CriticStats,
+)
 from .insight import (
     CATEGORY_LABELS,
     FallbackFinding,
@@ -43,4 +52,11 @@ __all__ = [
     "InsightStats",
     "ScreenerAnswer",
     "ScreenFlag",
+    "CriticAnswer",
+    "CriticChange",
+    "CriticOutcome",
+    "CriticProblem",
+    "CriticResult",
+    "CriticReview",
+    "CriticStats",
 ]
