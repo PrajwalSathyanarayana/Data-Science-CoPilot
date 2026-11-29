@@ -1,0 +1,187 @@
+"""Tests for the API with accounts on: sign-in, limits before an analysis, owners, refunds, the budget banner."""
+import json
+import os
+from datetime import datetime, timezone
+
+import pytest
+from fastapi.testclient import TestClient
+
+from backend.app import create_app
+from backend.db import FakeDatabase, ReportRecord
+from backend.utils.accounts import Accounts, FakeAuthenticator, Identity, failure_kind
+from backend.utils.job_runner import JobRunner
+from backend.utils.metrics_log import MetricsLog
+from backend.utils.notifier import RecordingNotifier
+from backend.utils.report_store import ReportStore
+from tests.llm_fakes import ScriptedClient, answer, make_response
+from tests.test_api import WEATHER, WEATHER_ANSWER
+
+NOW = datetime(2026, 11, 29, 15, tzinfo=timezone.utc)
+PRIYA = {"Authorization": "Bearer priya-token"}
+SAM = {"Authorization": "Bearer sam-token"}
+GUEST = {"Authorization": "Bearer guest-token"}
+DECLINED = make_response("", stop_reason="refusal")
+
+
+@pytest.fixture
+def site(tmp_path):
+    """An app with accounts on, a fake database and sign-in, and a fake Claude that plans and then declines the rest
+    (so each report finishes with the tools' own lines)."""
+    store = ReportStore(str(tmp_path))
+    db, notifier = FakeDatabase(), RecordingNotifier()
+    auth = FakeAuthenticator({"priya-token": Identity("user-priya", False), "sam-token": Identity("user-sam", False),
+                              "guest-token": Identity("anon-1", True)})
+    accounts = Accounts(db, auth, notifier, now=lambda: NOW)
+    claude = ScriptedClient([answer(**WEATHER_ANSWER), DECLINED, DECLINED] * 10)
+    runner = JobRunner(store, client=claude, metrics=MetricsLog(os.path.join(store.root, "metrics.jsonl")), accounts=accounts)
+    with TestClient(create_app(store, runner, accounts=accounts)) as client:
+        yield client, runner, db, notifier
+
+
+def upload(client, headers):
+    return client.post("/api/analyze", files={"file": ("weather_ddmm.csv", WEATHER)},
+                       data={"config": json.dumps({"date_dayfirst": True})}, headers=headers)
+
+
+def finish(client, runner, response, headers):
+    assert response.status_code == 202, response.text
+    assert runner.wait_idle(60)
+    return client.get(f"/api/status/{response.json()['report_id']}", headers=headers).json()
+
+
+# ---------------------------------------------------------------------------
+# Who is calling
+# ---------------------------------------------------------------------------
+
+def test_an_analysis_needs_a_sign_in(site):
+    client, _, _, _ = site
+    for headers in ({}, {"Authorization": "Bearer made-up"}, {"Authorization": "priya-token"}):
+        response = upload(client, headers)
+        assert response.status_code == 401
+        assert response.json()["detail"] == "Please sign in, or continue as a guest, to analyse a file."
+
+
+def test_a_report_belongs_to_whoever_started_it(site):
+    client, runner, db, _ = site
+    status = finish(client, runner, upload(client, PRIYA), PRIYA)
+    assert status["status"] == "done"
+    record = db.get_report(status["report_id"])
+    assert (record.owner_id, record.status, record.dataset_name) == ("user-priya", "done", "weather_ddmm.csv")
+    # Someone else gets the same answer as for a report that doesn't exist
+    assert client.get(f"/api/status/{status['report_id']}", headers=SAM).status_code == 404
+    assert client.get(f"/api/status/{status['report_id']}").status_code == 401
+
+
+# ---------------------------------------------------------------------------
+# Limits, before anything runs
+# ---------------------------------------------------------------------------
+
+def test_the_third_report_of_the_day_is_refused_with_when_it_resets(site):
+    client, runner, _, _ = site
+    finish(client, runner, upload(client, PRIYA), PRIYA)
+    finish(client, runner, upload(client, PRIYA), PRIYA)
+    response = upload(client, PRIYA)
+    assert response.status_code == 429
+    assert response.json()["detail"] == {
+        "message": "You've used today's 2 reports. You can start another tomorrow (the count resets at midnight UTC).",
+        "reason": "daily", "resets_on": "2026-11-30",
+    }
+    assert upload(client, SAM).status_code == 202  # someone else isn't affected
+
+
+def test_a_guest_gets_one_report(site):
+    client, runner, _, _ = site
+    finish(client, runner, upload(client, GUEST), GUEST)
+    response = upload(client, GUEST)
+    assert response.status_code == 429 and response.json()["detail"]["reason"] == "guest_used"
+    assert response.json()["detail"]["resets_on"] is None  # it doesn't reset: signing up does
+
+
+def test_usage_shows_whats_left(site):
+    client, runner, _, _ = site
+    assert client.get("/api/me/usage", headers=PRIYA).json() == {
+        "can_start": True, "message": None, "reports_left_today": 2, "reports_left_this_month": 10, "is_guest": False,
+    }
+    finish(client, runner, upload(client, PRIYA), PRIYA)
+    assert client.get("/api/me/usage", headers=PRIYA).json()["reports_left_today"] == 1
+
+
+def test_my_reports_lists_only_mine(site):
+    client, runner, _, _ = site
+    mine = finish(client, runner, upload(client, PRIYA), PRIYA)["report_id"]
+    finish(client, runner, upload(client, SAM), SAM)
+    listed = client.get("/api/me/reports", headers=PRIYA).json()["reports"]
+    assert [r["report_id"] for r in listed] == [mine]
+
+
+# ---------------------------------------------------------------------------
+# Cost, refunds and the budget
+# ---------------------------------------------------------------------------
+
+def test_the_real_cost_is_recorded(site):
+    client, runner, db, _ = site
+    status = finish(client, runner, upload(client, PRIYA), PRIYA)
+    # The fake planner call: 900 input and 400 output tokens at the analysis model's price
+    assert db.get_report(status["report_id"]).cost_usd == pytest.approx((900 * 4 + 400 * 20) / 1_000_000)
+
+
+def test_a_report_that_failed_because_of_us_is_refunded(site, monkeypatch):
+    client, runner, db, _ = site
+
+    def broken(*args, **kwargs):
+        raise RuntimeError("a bug")
+
+    monkeypatch.setattr("backend.utils.job_runner.run_analysis", broken)
+    status = finish(client, runner, upload(client, PRIYA), PRIYA)
+    record = db.get_report(status["report_id"])
+    assert (record.status, record.failure, record.refunded) == ("failed", "unexpected", True)
+    assert client.get("/api/me/usage", headers=PRIYA).json()["reports_left_today"] == 2  # not counted
+
+
+def test_the_banner_and_the_pause(site):
+    client, _, db, _ = site
+    assert client.get("/api/site").json() == {"warning": False, "paused": False, "banner": None}
+    db.add_report(ReportRecord(id="f" * 32, owner_id="user-sam", dataset_name="a.csv", status="done",
+                               created_at=NOW, cost_usd=12.5))
+    assert client.get("/api/site").json() == {"warning": True, "paused": False,
+                                              "banner": "Only a few reports are left this month."}
+    db.update_report("f" * 32, cost_usd=15.0)
+    assert client.get("/api/site").json()["paused"] is True
+    response = upload(client, PRIYA)
+    assert response.status_code == 429 and response.json()["detail"]["reason"] == "site_paused"
+
+
+def test_the_owner_is_emailed_when_a_report_takes_spend_past_the_warning(site):
+    client, runner, db, notifier = site
+    db.add_report(ReportRecord(id="e" * 32, owner_id="user-sam", dataset_name="a.csv", status="done",
+                               created_at=NOW, cost_usd=11.999))
+    finish(client, runner, upload(client, PRIYA), PRIYA)
+    assert len(notifier.sent) == 1 and "nearly used" in notifier.sent[0][0]
+
+
+# ---------------------------------------------------------------------------
+# Open mode and production
+# ---------------------------------------------------------------------------
+
+def test_open_mode_has_no_limits_and_no_account_routes(tmp_path):
+    store = ReportStore(str(tmp_path))
+    with TestClient(create_app(store, JobRunner(store, client=ScriptedClient([])))) as client:
+        assert client.get("/api/site").json()["banner"] is None
+        assert client.get("/api/me/usage").status_code == 404
+
+
+def test_production_refuses_to_start_without_accounts(tmp_path):
+    with pytest.raises(RuntimeError, match="Accounts must be configured in production"):
+        create_app(ReportStore(str(tmp_path)), app_env="production")
+
+
+def test_ai_unreachable_counts_as_our_failure():
+    from backend.agents.orchestrator import run_analysis
+    from backend.utils.file_handler import load_file
+    import anthropic
+    import httpx2
+
+    error = anthropic.APIConnectionError(request=httpx2.Request("POST", "https://api.anthropic.com/v1/messages"))
+    run = run_analysis(load_file(WEATHER, "w.csv"), client=ScriptedClient([error]))
+    assert failure_kind(None, run) == "ai_unavailable"
+    assert failure_kind("file_unreadable", run) == "file_unreadable"
