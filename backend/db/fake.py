@@ -1,0 +1,111 @@
+"""An in-memory database for tests and CI: same behaviour as the Supabase tables, no network, no keys, no cost.
+
+It follows the SQL's rules: usernames unique ignoring capitals, a user sees only their own reports plus the
+examples, refunded reports don't count against limits but their cost still counts towards the monthly spend.
+"""
+import threading
+from datetime import datetime, timezone
+from typing import Dict, List, Optional
+
+from .base import ReportNotFound, UsernameTaken
+from .records import NetworkEventKind, Profile, ReportRecord, SiteSettings
+
+
+def _now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+class FakeDatabase:
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self._profiles: Dict[str, Profile] = {}
+        self._reports: Dict[str, ReportRecord] = {}
+        self._settings = SiteSettings()
+        self._network: List[tuple] = []  # (network, kind, at)
+
+    # --- profiles ---
+
+    def get_profile(self, user_id: str) -> Optional[Profile]:
+        with self._lock:
+            return self._profiles.get(user_id)
+
+    def username_taken(self, username: str, by_someone_else_than: Optional[str] = None) -> bool:
+        wanted = username.lower()
+        with self._lock:
+            return any(p.username.lower() == wanted and p.id != by_someone_else_than for p in self._profiles.values())
+
+    def save_profile(self, profile: Profile) -> None:
+        if self.username_taken(profile.username, by_someone_else_than=profile.id):
+            raise UsernameTaken(profile.username)
+        with self._lock:
+            self._profiles[profile.id] = profile
+
+    # --- reports ---
+
+    def add_report(self, report: ReportRecord) -> None:
+        with self._lock:
+            if report.id in self._reports:
+                raise ValueError(f"report {report.id} already exists")
+            self._reports[report.id] = report
+
+    def update_report(self, report_id: str, **fields) -> ReportRecord:
+        with self._lock:
+            current = self._reports.get(report_id)
+            if current is None:
+                raise ReportNotFound(report_id)
+            updated = ReportRecord.model_validate({**current.model_dump(), **fields})
+            self._reports[report_id] = updated
+            return updated
+
+    def get_report(self, report_id: str) -> Optional[ReportRecord]:
+        with self._lock:
+            return self._reports.get(report_id)
+
+    def report_for_user(self, report_id: str, user_id: Optional[str]) -> Optional[ReportRecord]:
+        report = self.get_report(report_id)
+        if report is None:
+            return None
+        return report if report.is_example or (user_id is not None and report.owner_id == user_id) else None
+
+    def reports_of(self, user_id: str) -> List[ReportRecord]:
+        with self._lock:
+            mine = [r for r in self._reports.values() if r.owner_id == user_id]
+        return sorted(mine, key=lambda r: r.created_at, reverse=True)
+
+    def count_reports(self, user_id: str, since: datetime) -> int:
+        with self._lock:
+            return sum(1 for r in self._reports.values()
+                       if r.owner_id == user_id and r.created_at >= since and not r.refunded and not r.is_example)
+
+    def spend_since(self, since: datetime) -> float:
+        with self._lock:
+            return round(sum(r.cost_usd for r in self._reports.values() if r.created_at >= since), 6)
+
+    # --- site settings ---
+
+    def get_settings(self) -> SiteSettings:
+        with self._lock:
+            return self._settings
+
+    def update_settings(self, **fields) -> SiteSettings:
+        with self._lock:
+            self._settings = SiteSettings.model_validate({**self._settings.model_dump(), **fields})
+            return self._settings
+
+    # --- network protections ---
+
+    def add_network_event(self, network: str, kind: NetworkEventKind, at: Optional[datetime] = None) -> None:
+        if len(network) != 64:
+            raise ValueError("network must be the 64-character scrambled form, never a raw address")
+        with self._lock:
+            self._network.append((network, kind, at or _now()))
+
+    def count_network_events(self, network: str, kind: NetworkEventKind, since: datetime) -> int:
+        with self._lock:
+            return sum(1 for n, k, at in self._network if n == network and k == kind and at >= since)
+
+    def delete_network_events_before(self, cutoff: datetime) -> int:
+        with self._lock:
+            before = len(self._network)
+            self._network = [event for event in self._network if event[2] >= cutoff]
+            return before - len(self._network)
