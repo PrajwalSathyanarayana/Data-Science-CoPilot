@@ -138,7 +138,7 @@ def test_llm_order_applies_to_numbered_flags_only():
     assert [f.column for f in ordered] == ["c", "a", "b", "d", "e"]
 
 
-# --- the wide-file case from decision 4b ---
+# --- a wide file with many flags ---
 
 def test_wide_file_puts_the_rare_class_first_and_groups_the_rest():
     ctx = context_for(wide_customer_file())
