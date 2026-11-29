@@ -112,6 +112,10 @@ def test_finished_job_holds_checked_insights(store):
     assert insights["stats"]["screening"] == "done"
     with open(os.path.join(store.folder(report_id), "analysis.json"), encoding="utf-8") as handle:
         assert json.load(handle)["insights"]["insights"][0]["fact_ids"] == ["F1"]
+    with open(os.path.join(store.folder(report_id), "notebook.ipynb"), encoding="utf-8") as handle:
+        notebook = handle.read()
+    assert "Storm warnings are rare: 14 of 340 days have one." in notebook  # the final insights reach the notebook
+    assert "## What to test next" in notebook and "## Models to try" in notebook
 
 
 def test_the_review_rewords_an_insight_and_the_new_wording_is_screened(store):

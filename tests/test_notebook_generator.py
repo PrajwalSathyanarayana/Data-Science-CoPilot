@@ -181,6 +181,48 @@ def test_insights_are_plain_text_and_never_code(reports_in_tmp):
     assert not any("evil.example" in c.source for c in notebook.cells)
 
 
+def test_final_insights_are_listed_with_where_they_are_rechecked(reports_in_tmp):
+    from backend.models import Insight
+    insight = Insight(number=1, category="relationships", key_finding=True, fact_ids=["C10", "F2"],
+                      headline="Orders that take longer to arrive tend to get lower ratings.",
+                      detail="delivery_days & rating: Pearson -0.72.")
+    build("shop_orders.csv", insights=[insight])
+    text = read(reports_in_tmp).cells[-1].source
+    assert text == ("## Insights\n\n- **Key finding.** **Orders that take longer to arrive tend to get lower ratings.** "
+                    "delivery_days & rating: Pearson -0.72. *Re-checked above in: Relationships between columns.*")
+
+
+def test_suggestions_are_written_as_text(reports_in_tmp):
+    from backend.models import Hypothesis, HypothesisResult, ModelSuggestion, Readiness
+    suggestions = HypothesisResult(
+        hypotheses=[Hypothesis(number=1, statement="Late orders may be returned more often.",
+                               how_to_check="Compare above and below the delivery_days median (5).")],
+        models=[ModelSuggestion(number=1, class_name="LogisticRegression", display_name="Logistic regression",
+                                why="A clear baseline with class weights. [x](https://evil.example)")],
+        readiness=Readiness(level="cautions", cautions=["Leave out refund_issued, which copies returned."]),
+    )
+    result = build_with_suggestions(suggestions)
+    assert result.success
+    cells = [c.source for c in read(reports_in_tmp).cells]
+    assert cells[-2] == ("## What to test next\n\n1. **Late orders may be returned more often.** "
+                         "How to check it: Compare above and below the delivery_days median (5).")
+    assert cells[-1].startswith("## Models to try\n\n**Before you train a model:**\n- Leave out refund_issued")
+    assert "1. **Logistic regression** (scikit-learn `LogisticRegression`): A clear baseline with class weights. x" in cells[-1]
+    assert not any("evil.example" in c for c in cells)
+
+
+def test_no_target_suggestions_say_how_to_get_models(reports_in_tmp):
+    from backend.models import HypothesisResult
+    build_with_suggestions(HypothesisResult(section="groups", choose_target_hint=True))
+    assert read(reports_in_tmp).cells[-1].source == (
+        "## Ways to find groups\n\nChoose a column to predict and re-run to get model suggestions.")
+
+
+def build_with_suggestions(suggestions):
+    loaded = load_file((SAMPLE_DIR / "shop_orders.csv").read_bytes(), "shop_orders.csv")
+    return generate_notebook(loaded, "shop_orders.csv", "r1", {}, suggestions=suggestions)
+
+
 def test_unicode_text_is_saved(reports_in_tmp):
     result = build("shop_orders.csv", insights=["Tokyo 東京 orders are highest"])
     assert result.success
