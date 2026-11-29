@@ -28,7 +28,7 @@ def create_app(
         yield
         app.state.runner.shutdown()
 
-    app = FastAPI(lifespan=lifespan)
+    app = FastAPI(title="Strata", lifespan=lifespan)
     app.state.max_upload_bytes = max_upload_bytes
 
     app.add_middleware(

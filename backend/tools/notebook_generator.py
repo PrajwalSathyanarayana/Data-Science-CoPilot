@@ -1,4 +1,4 @@
-"""Tool — writes a Jupyter notebook that loads the upload exactly as DS Copilot did and re-checks each finding with short pandas code."""
+"""Tool — writes a Jupyter notebook that loads the upload exactly as Strata did and re-checks each finding with short pandas code."""
 import logging
 import re
 from pathlib import Path
@@ -77,9 +77,9 @@ def _coded(df: pd.DataFrame, position: int) -> str:
 
 def _load_cells(nb: _Notebook, loaded: LoadedFile, dataset_name: str) -> None:
     nb.markdown(
-        f"# DS Copilot analysis: {_md(dataset_name)}\n\n"
+        f"# Strata analysis: {_md(dataset_name)}\n\n"
         "Put the uploaded file next to this notebook and run all cells. The file is read exactly as "
-        "DS Copilot read it, and each finding in the report is followed by a short cell that re-computes it."
+        "Strata read it, and each finding in the report is followed by a short cell that re-computes it."
     )
     nb.code("import numpy as np\nimport pandas as pd\nimport matplotlib.pyplot as plt\n\npd.set_option('display.max_columns', 50)")
 
@@ -92,7 +92,7 @@ def _load_cells(nb: _Notebook, loaded: LoadedFile, dataset_name: str) -> None:
     converted = _number_column_lines(loaded, columns)
     nb.code(
         f"FILE = {dataset_name!r}\n{read}\n\n"
-        "# Column names as DS Copilot cleaned them (trimmed, lowercase, blanks named, duplicates numbered)\n"
+        "# Column names as Strata cleaned them (trimmed, lowercase, blanks named, duplicates numbered)\n"
         f"df.columns = {columns!r}\n"
         f"{converted}"
         "print(df.shape)\ndf.head()",
@@ -102,7 +102,7 @@ def _load_cells(nb: _Notebook, loaded: LoadedFile, dataset_name: str) -> None:
 
 
 def _number_column_lines(loaded: LoadedFile, columns: List[str]) -> str:
-    """Code repeating how DS Copilot read text columns as numbers: placeholders as missing, units removed or converted."""
+    """Code repeating how Strata read text columns as numbers: placeholders as missing, units removed or converted."""
     positions = {name: i for i, name in enumerate(columns)}
     placeholder_lines, unit_lines = [], []
     for name, read in loaded.units_read.items():
@@ -125,10 +125,10 @@ def _number_column_lines(loaded: LoadedFile, columns: List[str]) -> str:
 
     code = ""
     if placeholder_lines:
-        code += "\n# Placeholders read as missing in number columns, as DS Copilot did\n" + "\n".join(placeholder_lines) + "\n"
+        code += "\n# Placeholders read as missing in number columns, as Strata did\n" + "\n".join(placeholder_lines) + "\n"
     if unit_lines:
         code += (
-            "\n# Numbers written with units ($98.06, 54 km), read as DS Copilot did: number * scale + offset per unit\n"
+            "\n# Numbers written with units ($98.06, 54 km), read as Strata did: number * scale + offset per unit\n"
             f"UNIT_NUMBER = {UNIT_NUMBER!r}\n" + "\n".join(unit_lines) + "\n"
         )
     return code
@@ -303,7 +303,7 @@ def generate_notebook(
 ) -> ToolResult:
     """Write reports/<report_id>/notebook.ipynb (or into `output_dir`, if given) and return what it contains.
 
-    The notebook reads the file with the settings DS Copilot detected, then re-checks each finding
+    The notebook reads the file with the settings Strata detected, then re-checks each finding
     with a few lines of pandas whose printed numbers match the report. Text from the upload or the
     LLM is only placed in Markdown, cleaned of links, images and HTML; code cells are built only from
     tool results, with every value written as a quoted Python literal. Every code cell is
@@ -335,7 +335,7 @@ def generate_notebook(
 
         findings = len(nb.checks) - 1  # the first check is the file loading
         payload = {"file": NOTEBOOK_FILE, "cells": len(nb.cells), "findings_checked": findings, "checks": nb.checks}
-        summary = f"Notebook ({NOTEBOOK_FILE}): loads the file as DS Copilot did and re-checks {findings} finding(s) with short pandas code"
+        summary = f"Notebook ({NOTEBOOK_FILE}): loads the file as Strata did and re-checks {findings} finding(s) with short pandas code"
         return ToolResult(tool_name=TOOL_NAME, success=True, payload=payload, summary=summary)
     except SyntaxError as exc:
         logger.exception("notebook_generator produced invalid code")

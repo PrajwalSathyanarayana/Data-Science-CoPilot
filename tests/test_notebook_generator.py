@@ -148,7 +148,7 @@ def test_file_is_read_with_the_detected_settings(reports_in_tmp):
 
 def test_summary_for_the_llm_has_no_server_path():
     result = build("shop_orders.csv", "returned")
-    assert result.summary == "Notebook (notebook.ipynb): loads the file as DS Copilot did and re-checks 16 finding(s) with short pandas code"
+    assert result.summary == "Notebook (notebook.ipynb): loads the file as Strata did and re-checks 16 finding(s) with short pandas code"
 
 
 def test_duplicate_column_names_are_read_by_position(reports_in_tmp):

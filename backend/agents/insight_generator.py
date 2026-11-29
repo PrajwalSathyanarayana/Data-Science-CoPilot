@@ -120,7 +120,7 @@ FALLBACK_CATEGORY_ORDER = ["data_quality", "target_and_modelling", "relationship
 # ---------------------------------------------------------------------------
 
 def _flags_result(run: AnalysisRun) -> Optional[ToolResult]:
-    """The "Copilot noticed" flags as one summary, so their numbers get tags like any tool's."""
+    """The "Spotted in your data" flags as one summary, so their numbers get tags like any tool's."""
     if not run.plan.flags:
         return None
     lines = [f"- {FLAG_KIND_LABELS[flag.kind]} in {flag.column}: {flag.detail}" for flag in run.plan.flags]

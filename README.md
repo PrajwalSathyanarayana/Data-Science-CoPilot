@@ -1,6 +1,6 @@
-# DS Copilot: AI Powered Data Science Assistant
+# Strata: AI-Powered Data Science Assistant
 
-DS Copilot is an AI-powered tool that turns any CSV or Excel file into a full data science report, no coding required.
+Strata is an AI-powered tool that turns any CSV or Excel file into a full data science report, no coding required.
 
 Upload a dataset and the system automatically runs exploratory data analysis, detects patterns and anomalies, generates interactive visualizations, proposes hypotheses, and recommends machine learning approaches. A final report is produced as a downloadable PDF and Jupyter notebook.
 

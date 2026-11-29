@@ -19,7 +19,7 @@ from .planner_context import neutralise_tags
 logger = logging.getLogger(__name__)
 
 # One letter per tool whose summary holds facts. The chart list is sent separately, so it has no letter.
-# "column_flags" is the "Copilot noticed" list from column detection, given to the sheet like a tool summary
+# "column_flags" is the "Spotted in your data" list from column detection, given to the sheet like a tool summary
 FLAGS_SOURCE = "column_flags"
 FACT_TOOL_LETTERS = {
     "dataset_inspector": "D",
