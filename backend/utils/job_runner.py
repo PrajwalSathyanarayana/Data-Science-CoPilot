@@ -13,9 +13,10 @@ from typing import Any, Dict, List, Mapping, Optional
 
 import anthropic
 
+from ..agents.insight_generator import generate_insights
 from ..agents.orchestrator import run_analysis
 from ..config import ANALYSIS_QUEUE_MAX, ANALYSIS_WORKERS, DATASET_NAME_MAX_CHARS
-from ..models import AnalyzeConfig, JobRecord
+from ..models import AnalysisRun, AnalyzeConfig, InsightResult, JobRecord
 from ..tools.notebook_generator import generate_notebook
 from .file_handler import FileLoadError, LoadedFile, load_file
 from .metrics_log import MetricsLog, run_line
@@ -101,6 +102,9 @@ class JobRunner:
                 progress=lambda step: self._update(job, step=step),
             )
 
+            self._update(job, step="writing insights")
+            self._add_insights(job, run, loaded)
+
             self._update(job, step="writing the notebook")
             payloads: Mapping[str, Mapping[str, Any]] = {r.tool_name: r.payload for r in run.tool_results if r.success}
             run.tool_results.append(generate_notebook(
@@ -141,6 +145,24 @@ class JobRunner:
                 columns=loaded.df.shape[1] if loaded is not None else None,
                 failure=failure,
             ))
+
+    def _add_insights(self, job: JobRecord, run: AnalysisRun, loaded: LoadedFile) -> None:
+        """Run the insight step and add its result (and any charts it asked for) to the run.
+
+        The step handles its own AI failures with the tools' own lines. A bug in it must not lose a report
+        whose tools and charts are already done, so anything else it raises is logged and the report goes on.
+        """
+        started = time.perf_counter()
+        try:
+            result = generate_insights(run, loaded.df, client=self.client)
+        except Exception:
+            logger.exception("Job %s: the insight step failed", job.report_id)
+            result = InsightResult(source="fallback", fallback_reason="the insight step failed unexpectedly")
+        charts = next((r for r in run.tool_results if r.tool_name == "visualization_analyzer" and r.success), None)
+        if charts is not None and result.new_charts:
+            charts.payload.setdefault("charts", []).extend(result.new_charts)
+        run.insights = result
+        run.step_timings_ms["insights"] = round((time.perf_counter() - started) * 1000)
 
     def _fail(self, job: JobRecord, message: str) -> None:
         logger.warning("Job %s failed: %s", job.report_id, message)

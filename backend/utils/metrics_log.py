@@ -71,7 +71,7 @@ def run_line(
         failed: List[str] = [result.tool_name for result in run.tool_results if not result.success]
         line.update({
             "step_timings_ms": run.step_timings_ms,
-            "llm": llm_totals(run.llm_calls),
+            "llm": llm_totals(run.all_llm_calls),
             "planner": {
                 "source": run.plan.plan_source,
                 "fallback_reason": run.plan.fallback_reason,
@@ -84,6 +84,13 @@ def run_line(
                 "flags": len(run.plan.flags),
             },
             "tools": {"ran": len(run.tool_results), "failed": failed, "finished_early": run.finished_early},
+            "insights": None if run.insights is None else {
+                "source": run.insights.source,
+                "fallback_reason": run.insights.fallback_reason,
+                "kept": len(run.insights.insights),
+                "fallback_findings": len(run.insights.fallback_findings),
+                **run.insights.stats.model_dump(),
+            },
             # What the LLM gets (summaries) vs the full results, in estimated tokens: the compression metric
             "tokens_est": {"summaries": summaries, "payloads": payloads},
         })
