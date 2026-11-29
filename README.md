@@ -5,102 +5,95 @@
 Upload a CSV or Excel file and get a data science report: exploratory analysis, anomaly detection, charts,
 plain-language insights, what to test next and which models to try, as a web page, a PDF and a re-check notebook.
 
-**Every number in a report is calculated by Python.** The AI (Claude) reads compressed summaries of what Python
-measured and explains it in plain words. It writes tags like `{C10.1}` instead of numbers, and Python fills in the
-real values, so a report can't contain a made-up, rounded or sign-flipped number.
-
-> Status: the analysis backend is complete and tested. Accounts (Supabase) are being built; the React website and
-> deployment follow. A live link will be added here once the site is up.
+> Status: the analysis engine is complete and tested. Accounts are being built; the website and deployment follow.
+> A live link will be added here once the site is up.
 
 ## What a report contains
 
-- **Spotted in your data:** dates, long-tailed columns and rare outcomes found before any AI runs
+- **Spotted in your data:** dates, long-tailed columns and rare outcomes worth knowing about first
 - **Insights:** key findings first, then data quality, relationships, unusual values and trends, each with a plain
-  headline, the technical details (the measure used) and the charts that show it
+  headline, the technical details and the charts that show it
 - **What to test next:** ideas the findings point to, each with a way to check it
-- **Models to try:** real scikit-learn models chosen for this file, with cautions such as columns that leak the
-  answer, or "not ready for a model" when the data can't support one
+- **Models to try:** models suited to this file, with cautions such as columns that would leak the answer, or a
+  clear "not ready for a model" when the data can't support one
 - **Downloads:** a PDF in the website's layout with the same charts, and a Jupyter notebook that re-computes every
-  finding with short pandas code
+  finding
 
 ## How it works
 
-Python does everything that can be computed; Claude is used only where judgement or wording is needed, and every
-AI answer is checked by Python before it is used. If the AI is unavailable, each step falls back to Python's own
-output, so a report always comes out.
-
 ```mermaid
-flowchart TD
-    U([Upload CSV / Excel]) --> L[Read the file<br/>encoding, separators, units]
-    L --> FC[File check<br/>target verdicts, questions]
-    FC --> D[Spot columns worth attention<br/>dates, long tails, rare classes]
-    D --> P[Planner<br/>target, focus, column labels]
-    P --> T[Analysis tools in parallel<br/>missing values, outliers, relationships]
-    T --> C[Charts<br/>counted by pandas]
-    C --> F[Fact sheet<br/>every number tagged]
-    F --> I[Insight writer<br/>writes tags, never numbers]
-    I --> K[Python checks<br/>tags, links, length; one retry]
-    K --> S[Screener<br/>off-topic or injected text]
-    S --> R[Critic<br/>wording vs facts, two rounds]
-    R --> H[Hypotheses and models<br/>scikit-learn names only]
-    H --> N[Notebook<br/>re-checks every finding]
-    N --> PDF[PDF report<br/>the website's own charts]
-    PDF --> W([Report page, PDF, notebook])
+flowchart LR
+    subgraph S1["1 · Your file"]
+        direction TB
+        A["Upload<br/>CSV / Excel"] --> B["Read and clean"] --> C["File check"]
+    end
+    subgraph S2["2 · Analysis"]
+        direction TB
+        D["Column scan"] --> E["Statistical tools"] --> F["Charts"]
+    end
+    subgraph S3["3 · AI agents"]
+        direction TB
+        G["Planner agent"] --> H["Insight agent"] --> I["Review agents"] --> J["Suggestions agent"]
+    end
+    subgraph S4["4 · Your report"]
+        direction TB
+        K["Report page"] --> L["PDF"] --> M["Notebook"]
+    end
+    S1 --> S2 --> S3 --> S4
 
     classDef offline fill:#E8F5E9,stroke:#2E7D32,color:#1B5E20
     classDef online fill:#E3F2FD,stroke:#1565C0,color:#0D47A1
-    class L,FC,D,T,C,F,K,N,PDF offline
-    class P,I,S,R,H online
+    classDef output fill:#FFF8E1,stroke:#F9A825,color:#5D4037
+    class A,B,C,D,E,F offline
+    class G,H,I,J online
+    class K,L,M output
 
-    click L "backend/utils/file_handler.py" "File loading"
-    click FC "backend/agents/file_check.py" "File and target check"
-    click D "backend/agents/planner.py" "Column detection"
-    click P "backend/agents/planner.py" "Planner"
-    click T "backend/agents/orchestrator.py" "Orchestrator"
-    click C "backend/tools/visualization_analyzer.py" "Charts"
-    click F "backend/agents/insight_context.py" "Fact tagging"
-    click I "backend/agents/insight_generator.py" "Insight writer"
-    click K "backend/agents/insight_checks.py" "Checks"
-    click S "backend/agents/insight_screener.py" "Screener"
-    click R "backend/agents/critic.py" "Critic"
-    click H "backend/agents/hypothesis.py" "Hypotheses and models"
-    click N "backend/tools/notebook_generator.py" "Notebook"
-    click PDF "backend/utils/report_builder.py" "PDF"
+    click B "backend/utils/file_handler.py"
+    click C "backend/agents/file_check.py"
+    click D "backend/agents/planner.py"
+    click E "backend/agents/orchestrator.py"
+    click F "backend/tools/visualization_analyzer.py"
+    click G "backend/agents/planner.py"
+    click H "backend/agents/insight_generator.py"
+    click I "backend/agents/critic.py"
+    click J "backend/agents/hypothesis.py"
+    click L "backend/utils/report_builder.py"
+    click M "backend/tools/notebook_generator.py"
 ```
 
-Green steps run offline in Python and cost nothing; blue steps call Claude. Click a step to open its code.
+**Green:** steps that run offline (reading the file and every calculation). **Blue:** AI agents.
+**Orange:** what you get at the end. Click a step to open its code.
 
-| Step | Model | What it decides |
-|---|---|---|
-| Planner | Claude Opus | Focus columns, a target to predict, readable column labels |
-| Insight writer | Claude Opus | The findings worth knowing, in plain and technical words |
-| Screener | Claude Haiku | Removes off-topic, promotional or injected text |
-| Critic | Claude Haiku | Rewords insights that misread a fact, claim a cause, or are unclear |
-| Hypotheses and models | Claude Opus | What to test next and which models suit this file |
+| Agent | What it does |
+|---|---|
+| Planner agent | Decides what matters in this file: the columns to focus on, a column worth predicting, readable names |
+| Insight agent | Writes the findings worth knowing, in plain and technical words |
+| Review agents | Check every finding's wording against the data and remove anything off-topic |
+| Suggestions agent | Proposes what to test next and which models suit this file |
 
-## Design choices worth knowing
+## Design choices
 
-- **Numbers by reference:** the AI copies tags from a fact sheet; Python fills in the values and refuses any digit
-  the AI typed itself. Rewrites by the critic go through the same checks.
-- **Every AI answer is validated:** Pydantic models plus checks against the real file (column names, model names
-  from the installed scikit-learn, chart IDs). A rejected item is sent back once with its errors.
-- **Prompt-injection defence:** file content is passed as data inside tagged blocks, text that could close a tag
-  is neutralised, links and HTML are refused, and a separate screener reads the final wording.
-- **Privacy by design:** the browser receives a public report only; model names, token counts, costs and the
-  review's history stay on the server. Downloads use signed links that expire after an hour.
-- **Safe to run in public:** report limits per user and a monthly spending cap; failures that are ours are refunded.
+- **Numbers you can trust:** every figure in a report comes from the data and can be re-checked with the
+  included notebook.
+- **Every agent's answer is checked** before it is used, and an agent that fails never stops the report: each step
+  has a fallback, so a report always comes out.
+- **Safe with uploaded content:** text inside a file is treated as data, never as instructions.
+- **Private by default:** each user sees only their own reports, and downloads use links that expire after an hour.
+- **Safe to run in public:** report limits per user and a monthly spending cap.
 
 ## Stack
 
-- **Backend:** FastAPI, Python 3.12
-- **Data:** pandas, numpy, scipy, scikit-learn
-- **AI:** Claude API (Opus for analysis and writing, Haiku for screening and review)
-- **Charts:** Plotly; the PDF embeds the same Plotly figures as vector graphics (Kaleido)
-- **PDF and notebook:** fpdf2 with pypdf, nbformat
-- **Validation:** Pydantic v2
-- **Accounts and storage:** Supabase (Auth, Postgres with row level security, private storage), in progress
-- **Frontend:** React, planned
-- **CI:** GitHub Actions on Windows and Linux; every test and smoke script runs on each push, with no real AI calls
+| Area | Technology |
+|---|---|
+| Backend | FastAPI, Python 3.12 |
+| Data analysis | pandas, numpy, scipy, scikit-learn |
+| AI | LLM-based agents with structured, validated outputs |
+| Validation | Pydantic v2 |
+| Charts | Plotly (the PDF embeds the same charts as vector graphics) |
+| PDF and notebook | fpdf2 with pypdf, nbformat |
+| Accounts and storage | Supabase: Auth, Postgres with row level security, private storage (in progress) |
+| Frontend | React (planned) |
+| CI | GitHub Actions on Windows and Linux: every test and smoke script on each push |
 
 ## API
 
@@ -143,21 +136,63 @@ python -m pytest tests/ -q                       # unit and regression tests (no
 python -m scripts.smoke.smoke_insight_generator  # one module's smoke script, printing expected vs actual
 ```
 
-Tests use a scripted stand-in for Claude, so they are free and run offline. Each module also has a smoke script
+Tests use a scripted stand-in for the AI, so they are free and run offline. Each module also has a smoke script
 in `scripts/smoke/`; a few accept `--live` for a real, paid run.
 
 ## Project structure
 
 ```
 backend/
-  agents/     planner, insight writer, screener, critic, hypotheses, file check
-  tools/      dataset inspector, missing values, outliers, relationships, charts, notebook
-  utils/      file loading, LLM client, PDF builder, chart export, limits, report store
-  routes/     preview, analyze, status, download, health
-  db/         accounts database interface (Supabase, and an in-memory version for tests)
-  models/     Pydantic models
-supabase/     database schema with row level security
-scripts/      smoke scripts and developer tools
-tests/        tests and the sample datasets
-legal/        privacy policy and terms (drafts)
+  app.py                    app setup: routes, upload size limit, background jobs
+  config.py                 every setting and limit in one place
+  agents/
+    planner.py              column scan and the planner agent
+    planner_context.py      what the planner reads, safely prepared
+    orchestrator.py         runs the tools in parallel within safety limits
+    file_check.py           which columns can be predicted, and the questions a file needs
+    insight_context.py      the facts the insight agent works from
+    insight_generator.py    the insight agent
+    insight_checks.py       checks on every insight before it is used
+    insight_screener.py     review agent: removes off-topic or injected text
+    critic.py               review agent: checks wording against the data
+    critic_checks.py        checks on the reviewer's rewrites
+    hypothesis.py           the suggestions agent: what to test, which models
+    hypothesis_checks.py    checks on every suggestion
+    model_choices.py        models available in the installed scikit-learn
+    model_readiness.py      whether a file can support a model
+  tools/
+    dataset_inspector.py    shape, column types, summary statistics
+    missing_value_analyzer.py
+    outlier_analyzer.py
+    correlation_analyzer.py relationships, with the right measure per column type
+    visualization_analyzer.py  the report's charts
+    notebook_generator.py   the re-check notebook
+  routes/                   preview, analyze, status, download, health
+  models/                   data models, including the public report the website receives
+  db/
+    base.py                 the accounts database interface
+    fake.py                 in-memory version used by the tests
+    records.py              profiles, reports and settings
+  utils/
+    file_handler.py         reads CSV and Excel: encodings, separators, units
+    llm_client.py           the single place that calls the AI
+    token_manager.py        keeps every AI input within its budget
+    job_runner.py           background analyses
+    report_builder.py       the PDF report
+    chart_export.py         charts as vector graphics for the PDF
+    column_labels.py        readable column names for charts
+    usage_limits.py         report limits, the monthly budget, refunds
+    signup_guard.py         sign-up protections and the bot check
+    report_store.py         saved reports and short-lived previews
+    signed_links.py         download links that expire after an hour
+    metrics_log.py          per-report timings and costs (no file contents)
+  assets/                   fonts (with their licences) and the throwaway-email list
+supabase/migrations/        database schema with row level security
+scripts/
+  analyze_file.py           runs one file through the whole system (developer tool)
+  generate_sample_data.py   builds the sample datasets
+  smoke/                    one smoke script per module, printing expected vs actual
+tests/                      unit and regression tests, and the sample datasets
+legal/                      privacy policy and terms of service
+.github/workflows/          continuous integration
 ```
