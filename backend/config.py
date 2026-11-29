@@ -205,7 +205,9 @@ if not DOWNLOAD_SIGNING_KEY:
     raise ValueError("DOWNLOAD_SIGNING_KEY environment variable is not set. Please set it in the .env file or as an environment variable.")
 DOWNLOAD_LINK_SECONDS = 3600
 # The only files a report can offer for download. The uploaded data is never offered back
-REPORT_FILES = ["analysis.json", "notebook.ipynb", "report.pdf"]
+# Files a user can download. analysis.json (the full results, with models, costs and review history) stays on the
+# server; the website gets the public report instead
+REPORT_FILES = ["report.pdf", "notebook.ipynb"]
 
 # File loading. Every row is always kept: all statistics are computed on the full data.
 CSV_SNIFF_BYTES = 65536 # how much of a CSV is inspected to detect its separator (, ; tab |)
