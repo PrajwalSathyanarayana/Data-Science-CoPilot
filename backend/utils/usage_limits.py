@@ -1,4 +1,4 @@
-"""Utility — who may start a report, the site's monthly budget, and refunds (D-036, D-048).
+"""Utility — who may start a report, the site's monthly budget, and refunds.
 
 Before a report starts, `check_can_start` answers yes or no with a message the person can act on. Limits:
 guests 1 report (and at most 3 guest reports a day from one network); signed-in users 2 a day and 10 a month;

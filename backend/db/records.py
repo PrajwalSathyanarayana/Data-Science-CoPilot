@@ -5,7 +5,7 @@ from typing import Literal, Optional
 from pydantic import BaseModel, Field, model_validator
 
 ReportStatus = Literal["queued", "running", "done", "failed"]
-# Why a report failed: the user's file or choice ("file_unreadable", "unknown_target"), or ours (refunded, D-036)
+# Why a report failed: the user's file or choice ("file_unreadable", "unknown_target"), or ours (refunded)
 FailureKind = Literal["file_unreadable", "unknown_target", "unexpected", "ai_unavailable", "timeout"]
 NetworkEventKind = Literal["signup", "guest_report"]
 OUR_FAILURES = {"unexpected", "ai_unavailable", "timeout"}

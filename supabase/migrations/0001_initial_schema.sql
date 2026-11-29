@@ -1,4 +1,4 @@
--- Strata: the first database schema (D-028, D-036, D-048).
+-- Strata: the first database schema.
 -- Run once in a Supabase project (SQL editor, or `supabase db push`). Accounts, passwords and linked Google /
 -- Microsoft / GitHub sign-ins live in Supabase Auth (auth.users); these tables hold everything else.
 --
@@ -47,7 +47,7 @@ create table public.reports (
     status        text not null check (status in ('queued', 'running', 'done', 'failed')),
     step          text not null default '',
     error         text,
-    -- why it failed: the user's file or choice, or ours (refunded, D-036)
+    -- why it failed: the user's file or choice, or ours (refunded)
     failure       text check (failure in ('file_unreadable', 'unknown_target', 'unexpected', 'ai_unavailable', 'timeout')),
     refunded      boolean not null default false,  -- a refunded report doesn't count against the user's limits
     cost_usd      numeric(10, 6) not null default 0 check (cost_usd >= 0),  -- real cost from the metrics

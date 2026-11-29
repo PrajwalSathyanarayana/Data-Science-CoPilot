@@ -104,7 +104,7 @@ def target_checks(df: pd.DataFrame, target_column: Optional[str]) -> Dict[str, T
 
 
 # ---------------------------------------------------------------------------
-# Flags: Python ranks them; the LLM reorders only the numbered ones (decision 4b)
+# Flags: Python ranks them; the LLM reorders only the numbered ones
 # ---------------------------------------------------------------------------
 
 def rank_flags(flags: Sequence[ColumnFlag]) -> List[ColumnFlag]:
