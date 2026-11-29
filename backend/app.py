@@ -6,7 +6,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from .config import ALLOWED_ORIGINS, MAX_FILE_SIZE, UPLOAD_FORM_ALLOWANCE_BYTES
-from .routes import analyze, download, health, status
+from .routes import analyze, download, health, preview, status
 from .utils.job_runner import JobRunner
 from .utils.report_store import ReportStore
 from .utils.upload_limit import UploadSizeLimit
@@ -38,9 +38,11 @@ def create_app(
         allow_headers=["*"],
         allow_credentials=True,
     )
-    app.add_middleware(UploadSizeLimit, path="/api/analyze", max_body_bytes=max_upload_bytes + UPLOAD_FORM_ALLOWANCE_BYTES)
+    for path in ("/api/analyze", "/api/preview"):
+        app.add_middleware(UploadSizeLimit, path=path, max_body_bytes=max_upload_bytes + UPLOAD_FORM_ALLOWANCE_BYTES)
 
     app.include_router(analyze.router, prefix="/api", tags=["analyze"])
+    app.include_router(preview.router, prefix="/api", tags=["preview"])
     app.include_router(status.router, prefix="/api", tags=["status"])
     app.include_router(download.router, prefix="/api", tags=["download"])
     app.include_router(health.router, prefix="/api", tags=["health"])

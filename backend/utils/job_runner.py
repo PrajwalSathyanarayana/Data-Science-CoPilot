@@ -50,8 +50,12 @@ class JobRunner:
         self._lock = threading.Lock()
         self._active: Dict[str, Future] = {}
 
-    def submit(self, file_bytes: bytes, filename: str, config: AnalyzeConfig, owner: Optional[str] = None) -> JobRecord:
-        """Queue one analysis and return its job record at once.
+    def submit(
+        self, file_bytes: bytes, filename: str, config: AnalyzeConfig, owner: Optional[str] = None,
+        loaded: Optional[LoadedFile] = None,
+    ) -> JobRecord:
+        """Queue one analysis and return its job record at once. `loaded` is the file already read by the route
+        (with the same unit choices), so the job doesn't read it twice.
 
         Raises:
             ServerBusyError: ANALYSIS_QUEUE_MAX analyses are already waiting or running.
@@ -68,7 +72,7 @@ class JobRunner:
                 owner=owner,
             )
             self.store.save_job(job)
-            future = self._pool.submit(self._run, job, file_bytes, filename, config, time.perf_counter())
+            future = self._pool.submit(self._run, job, file_bytes, filename, config, time.perf_counter(), loaded)
             self._active[job.report_id] = future
             future.add_done_callback(lambda _, report_id=job.report_id: self._finished(report_id))
         logger.info("Queued job %s (%d bytes)", job.report_id, len(file_bytes))
@@ -83,7 +87,10 @@ class JobRunner:
             setattr(job, name, value)
         self.store.save_job(job)
 
-    def _run(self, job: JobRecord, file_bytes: bytes, filename: str, config: AnalyzeConfig, queued_at: float) -> None:
+    def _run(
+        self, job: JobRecord, file_bytes: bytes, filename: str, config: AnalyzeConfig, queued_at: float,
+        already_loaded: Optional[LoadedFile] = None,
+    ) -> None:
         """One analysis from start to finish. Never raises: every problem ends as a failed job with a safe message.
 
         Whatever happens, one line of measurements is written to the metrics log at the end.
@@ -94,7 +101,7 @@ class JobRunner:
         failure: Optional[str] = None
         try:
             self._update(job, status="running", step="reading the file")
-            loaded = load_file(file_bytes, filename, unit_choices=config.units or None)
+            loaded = already_loaded or load_file(file_bytes, filename, unit_choices=config.units or None)
 
             run = run_analysis(
                 loaded,

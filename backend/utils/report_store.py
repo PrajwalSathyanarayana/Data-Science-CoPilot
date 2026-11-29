@@ -13,16 +13,17 @@ import json
 import logging
 import os
 import re
+import shutil
 import threading
 import time
 import uuid
-from datetime import datetime, timezone
-from typing import Any, Dict, List, Optional
+from datetime import datetime, timedelta, timezone
+from typing import Any, Dict, List, Optional, Tuple
 
 import pandas as pd
 import pyarrow
 
-from ..config import REPORT_FILES, REPORTS_DIR
+from ..config import PREVIEW_TTL_SECONDS, REPORT_FILES, REPORTS_DIR
 from ..models import AnalysisRun, JobRecord
 
 logger = logging.getLogger(__name__)
@@ -31,6 +32,9 @@ REPORT_ID_PATTERN = re.compile(r"[0-9a-f]{32}")
 JOB_FILE = "job.json"
 ANALYSIS_FILE = "analysis.json"
 UPLOAD_FILE = "upload.parquet"
+PREVIEWS_DIR = "previews"  # chosen files waiting for their analysis, never offered for download
+PREVIEW_UPLOAD = "upload.bin"
+PREVIEW_META = "preview.json"
 INTERRUPTED_MESSAGE = "The analysis was interrupted because the server restarted. Please upload the file again."
 # Windows refuses to replace a file while any program has it open (a virus scanner, a search indexer, an editor).
 # Those hold it for milliseconds, so the swap is tried again a few times before giving up
@@ -123,6 +127,55 @@ class ReportStore:
         if count:
             logger.warning("Marked %d job(s) as interrupted by a restart", count)
         return count
+
+    # --- previews: a chosen file, kept briefly so the analysis can reuse it ---
+
+    def _preview_folder(self, preview_id: str) -> str:
+        if not is_report_id(preview_id):
+            raise ValueError("not a valid preview ID")
+        return os.path.join(self.root, PREVIEWS_DIR, preview_id)
+
+    def save_preview(self, preview_id: str, contents: bytes, filename: str) -> datetime:
+        """Keep the file as uploaded, and when it expires. Expired previews are deleted first."""
+        self.delete_expired_previews()
+        folder = self._preview_folder(preview_id)
+        expires_at = utc_now() + timedelta(seconds=PREVIEW_TTL_SECONDS)
+        with self._lock:
+            os.makedirs(folder, exist_ok=True)
+            with open(os.path.join(folder, PREVIEW_UPLOAD), "wb") as handle:
+                handle.write(contents)
+            self._write_json(os.path.join(folder, PREVIEW_META), {"filename": filename, "expires_at": expires_at.isoformat()})
+        return expires_at
+
+    def load_preview(self, preview_id: str) -> Optional[Tuple[bytes, str]]:
+        """(file contents, file name), or None when the ID is unknown, malformed or expired."""
+        if not is_report_id(preview_id):
+            return None
+        folder = self._preview_folder(preview_id)
+        meta = self._read_json_text(os.path.join(folder, PREVIEW_META))
+        if meta is None:
+            return None
+        info = json.loads(meta)
+        if datetime.fromisoformat(info["expires_at"]) <= utc_now():
+            return None
+        with self._lock, open(os.path.join(folder, PREVIEW_UPLOAD), "rb") as handle:
+            return handle.read(), info["filename"]
+
+    def delete_expired_previews(self) -> int:
+        """Remove previews past their time, so a chosen-but-never-analysed file isn't kept."""
+        base = os.path.join(self.root, PREVIEWS_DIR)
+        if not os.path.isdir(base):
+            return 0
+        removed = 0
+        for name in os.listdir(base):
+            if not is_report_id(name):
+                continue
+            meta = self._read_json_text(os.path.join(base, name, PREVIEW_META))
+            expired = meta is None or datetime.fromisoformat(json.loads(meta)["expires_at"]) <= utc_now()
+            if expired:
+                shutil.rmtree(os.path.join(base, name), ignore_errors=True)
+                removed += 1
+        return removed
 
     # --- results ---
 
