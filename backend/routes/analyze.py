@@ -84,6 +84,12 @@ async def analyze_file(
     config: str = Form("{}"),
 ) -> Dict[str, Any]:
     settings = _parse_config(config)
+    accounts = request.app.state.accounts
+    caller = None
+    if accounts is not None:
+        # Limits first: a refused request costs nothing and doesn't wait for the file
+        caller = accounts.caller(request, accounts.identify(request))
+        accounts.check_limits(caller)
     if (file is None) == (preview_id is None):
         raise HTTPException(status_code=400, detail=ONE_SOURCE)
     if file is not None:
@@ -103,11 +109,15 @@ async def analyze_file(
             )
 
     try:
-        job = request.app.state.runner.submit(contents, filename, settings, loaded=loaded)
+        job = request.app.state.runner.submit(
+            contents, filename, settings, owner=caller.user_id if caller is not None else None, loaded=loaded,
+        )
     except ServerBusyError:
         raise HTTPException(
             status_code=503,
             detail="Too many files are being analysed right now. Please try again in a minute.",
             headers={"Retry-After": "30"},
         )
+    if caller is not None:
+        accounts.report_started(caller, job.report_id, job.dataset_name)
     return {"report_id": job.report_id, "status": job.status, "status_url": f"/api/status/{job.report_id}"}

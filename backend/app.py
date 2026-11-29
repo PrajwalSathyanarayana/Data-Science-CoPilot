@@ -5,8 +5,9 @@ from typing import AsyncIterator, Optional
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from .config import ALLOWED_ORIGINS, MAX_FILE_SIZE, UPLOAD_FORM_ALLOWANCE_BYTES
-from .routes import analyze, download, health, preview, status
+from .config import ALLOWED_ORIGINS, APP_ENV, MAX_FILE_SIZE, UPLOAD_FORM_ALLOWANCE_BYTES
+from .routes import account, analyze, download, health, preview, status
+from .utils.accounts import Accounts
 from .utils.job_runner import JobRunner
 from .utils.report_store import ReportStore
 from .utils.upload_limit import UploadSizeLimit
@@ -16,20 +17,29 @@ def create_app(
     store: Optional[ReportStore] = None,
     runner: Optional[JobRunner] = None,
     max_upload_bytes: int = MAX_FILE_SIZE,
+    accounts: Optional[Accounts] = None,
+    app_env: str = APP_ENV,
 ) -> FastAPI:
-    """Build the app. Tests pass their own store (a temporary folder) and runner (a fake Claude client)."""
+    """Build the app. Tests pass their own store (a temporary folder) and runner (a fake Claude client).
+
+    `accounts` turns on sign-in, report limits and the budget. Without it the app runs in open mode, which is only
+    allowed outside production.
+    """
+    if accounts is None and app_env.lower() == "production":
+        raise RuntimeError("Accounts must be configured in production: the site can't run without sign-in and limits")
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         app.state.store = store or ReportStore()
         # Jobs cut off by the last shutdown would otherwise look like they're still running
         app.state.store.mark_interrupted()
-        app.state.runner = runner or JobRunner(app.state.store)
+        app.state.runner = runner or JobRunner(app.state.store, accounts=accounts)
         yield
         app.state.runner.shutdown()
 
     app = FastAPI(title="Strata", lifespan=lifespan)
     app.state.max_upload_bytes = max_upload_bytes
+    app.state.accounts = accounts
 
     app.add_middleware(
         CORSMiddleware,
@@ -46,6 +56,7 @@ def create_app(
     app.include_router(status.router, prefix="/api", tags=["status"])
     app.include_router(download.router, prefix="/api", tags=["download"])
     app.include_router(health.router, prefix="/api", tags=["health"])
+    app.include_router(account.router, prefix="/api", tags=["account"])
     return app
 
 

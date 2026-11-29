@@ -1,0 +1,131 @@
+"""Utility — who is calling, and what their report limits allow, for the API routes.
+
+Every request names its caller with a sign-in token ("Authorization: Bearer <token>"): a signed-in user, or a
+guest's anonymous sign-in. The token is checked by an `Authenticator` (Supabase's, once connected; a fake in the
+tests). Before an analysis starts, the caller's limits and the site's budget are checked; when it ends, its real
+cost and outcome are recorded, with a refund if the failure was ours.
+
+When no account system is configured (local development and the existing tests), the app runs in open mode: no
+sign-in and no limits. The app refuses to start that way in production.
+"""
+from dataclasses import dataclass, field
+from datetime import datetime
+from typing import Any, Callable, Dict, Optional, Protocol
+
+from fastapi import HTTPException, Request
+
+from ..db import AccountsDatabase, FailureKind, ReportRecord
+from ..models import AnalysisRun
+from .metrics_log import llm_totals
+from .notifier import LogNotifier, Notifier
+from .report_store import utc_now
+from .signup_guard import network_id
+from .usage_limits import Caller, check_can_start, next_reset, record_outcome, record_start
+
+SIGN_IN_NEEDED = "Please sign in, or continue as a guest, to analyse a file."
+# Fallback reasons that mean the AI couldn't be reached: the report finished, but with less in it, so it's refunded
+AI_UNREACHABLE = {
+    "the AI planner could not be reached",
+    "the AI insight writer could not be reached",
+    "the AI suggestions writer could not be reached",
+}
+
+
+@dataclass(frozen=True)
+class Identity:
+    user_id: str
+    is_guest: bool  # a guest's anonymous sign-in
+
+
+class Authenticator(Protocol):
+    def identify(self, token: str) -> Optional[Identity]:
+        """The caller a sign-in token belongs to, or None if it isn't a valid, current token."""
+
+
+@dataclass
+class FakeAuthenticator:
+    """For tests: a fixed table of tokens."""
+
+    tokens: Dict[str, Identity] = field(default_factory=dict)
+
+    def identify(self, token: str) -> Optional[Identity]:
+        return self.tokens.get(token)
+
+
+def client_ip(request: Request) -> Optional[str]:
+    """The caller's IP address as the server sees it. Behind the host's proxy, this is set up at deployment to read
+    the proxy's forwarded address, and only from that trusted proxy."""
+    return request.client.host if request.client is not None else None
+
+
+def failure_kind(job_failure: Optional[str], run: Optional[AnalysisRun]) -> Optional[FailureKind]:
+    """What to record for a finished job: the job's own failure, or "ai_unavailable" for a report that finished
+    without the AI because it couldn't be reached."""
+    if job_failure is not None:
+        return job_failure  # type: ignore[return-value]
+    if run is None:
+        return None
+    reasons = {run.plan.fallback_reason,
+               run.insights.fallback_reason if run.insights is not None else None,
+               run.suggestions.fallback_reason if run.suggestions is not None else None}
+    return "ai_unavailable" if reasons & AI_UNREACHABLE else None
+
+
+@dataclass
+class Accounts:
+    db: AccountsDatabase
+    auth: Authenticator
+    notifier: Notifier = field(default_factory=LogNotifier)
+    now: Callable[[], datetime] = utc_now
+
+    def identify(self, request: Request) -> Identity:
+        """The signed-in user or guest making this request. 401 without a valid token."""
+        header = request.headers.get("authorization", "")
+        token = header[7:].strip() if header.lower().startswith("bearer ") else ""
+        identity = self.auth.identify(token) if token else None
+        if identity is None:
+            raise HTTPException(status_code=401, detail=SIGN_IN_NEEDED)
+        return identity
+
+    def caller(self, request: Request, identity: Identity) -> Caller:
+        ip = client_ip(request)
+        return Caller(identity.user_id, identity.is_guest, network_id(ip) if ip else None)
+
+    def check_limits(self, caller: Caller) -> None:
+        """429 with a message the person can act on when a limit or the site's budget stops a new report."""
+        now = self.now()
+        decision = check_can_start(self.db, caller, now)
+        if not decision.allowed:
+            raise HTTPException(status_code=429, detail={
+                "message": decision.message,
+                "reason": decision.reason,
+                "resets_on": next_reset(now, decision.reason).isoformat() if decision.reason != "guest_used" else None,
+            })
+
+    def report_started(self, caller: Caller, report_id: str, dataset_name: str) -> None:
+        now = self.now()
+        self.db.add_report(ReportRecord(id=report_id, owner_id=caller.user_id, dataset_name=dataset_name,
+                                        status="queued", created_at=now))
+        record_start(self.db, caller, now)
+
+    def report_finished(
+        self, report_id: str, status: str, error: Optional[str], job_failure: Optional[str], run: Optional[AnalysisRun],
+    ) -> None:
+        """Store the outcome and real cost; a failure that was ours is refunded."""
+        report = self.db.get_report(report_id)
+        if report is None:
+            return
+        now = self.now()
+        report = self.db.update_report(report_id, status=status, error=error, finished_at=now)
+        cost = (llm_totals(run.all_llm_calls).get("cost_usd") or 0.0) if run is not None else 0.0
+        record_outcome(self.db, self.notifier, report, cost, failure_kind(job_failure, run), now)
+
+    def usage(self, caller: Caller) -> Dict[str, Any]:
+        decision = check_can_start(self.db, caller, self.now())
+        return {
+            "can_start": decision.allowed,
+            "message": decision.message,
+            "reports_left_today": decision.reports_left_today,
+            "reports_left_this_month": decision.reports_left_this_month,
+            "is_guest": caller.is_guest,
+        }

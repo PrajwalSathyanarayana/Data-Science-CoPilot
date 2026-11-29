@@ -21,6 +21,10 @@ def report_status(report_id: str, request: Request) -> Dict[str, Any]:
     job = store.load_job(report_id) if is_report_id(report_id) else None
     if job is None:
         raise HTTPException(status_code=404, detail="No report with this ID.")
+    accounts = request.app.state.accounts
+    if accounts is not None and job.owner is not None and accounts.identify(request).user_id != job.owner:
+        # The same answer as a report that doesn't exist, so IDs can't be probed
+        raise HTTPException(status_code=404, detail="No report with this ID.")
 
     body: Dict[str, Any] = job.model_dump(mode="json", exclude={"owner"})
     if job.status == "done":

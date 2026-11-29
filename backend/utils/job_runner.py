@@ -10,7 +10,7 @@ import os
 import threading
 import time
 from concurrent.futures import Future, ThreadPoolExecutor, wait
-from typing import Any, Dict, List, Mapping, Optional
+from typing import TYPE_CHECKING, Any, Dict, List, Mapping, Optional
 
 import anthropic
 
@@ -25,6 +25,9 @@ from .file_handler import FileLoadError, LoadedFile, load_file
 from .metrics_log import MetricsLog, run_line
 from .report_builder import build_pdf
 from .report_store import ReportStore, new_report_id, utc_now
+
+if TYPE_CHECKING:
+    from .accounts import Accounts
 
 logger = logging.getLogger(__name__)
 
@@ -44,9 +47,11 @@ class JobRunner:
         queue_max: int = ANALYSIS_QUEUE_MAX,
         client: Optional[anthropic.Anthropic] = None,
         metrics: Optional[MetricsLog] = None,
+        accounts: Optional["Accounts"] = None,
     ) -> None:
         self.store = store
         self.metrics = metrics or MetricsLog()
+        self.accounts = accounts  # None = open mode: no owners, no limits
         self.queue_max = queue_max
         self.client = client  # None = the real Claude client; tests pass a fake
         self._pool = ThreadPoolExecutor(max_workers=workers, thread_name_prefix="analysis")
@@ -166,6 +171,12 @@ class JobRunner:
                 columns=loaded.df.shape[1] if loaded is not None else None,
                 failure=failure,
             ))
+            if self.accounts is not None and job.owner is not None:
+                try:
+                    self.accounts.report_finished(job.report_id, job.status, job.error, failure, run)
+                except Exception:
+                    # Recording the outcome must never hide the report itself
+                    logger.exception("Job %s: couldn't record the outcome for its owner", job.report_id)
 
     def _add_insights(self, job: JobRecord, run: AnalysisRun, loaded: LoadedFile) -> None:
         """Run the insight step and add its result (and any charts it asked for) to the run.
