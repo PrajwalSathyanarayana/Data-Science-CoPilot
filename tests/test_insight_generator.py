@@ -76,6 +76,12 @@ def test_prompt_holds_plan_columns_charts_and_tagged_facts(shop):
     assert "- rel_4:" in message
 
 
+def test_prompt_asks_for_everyday_link_wording_without_causes():
+    from backend.agents.insight_generator import SYSTEM_PROMPT as prompt
+    assert "tend to get lower ratings" in prompt
+    assert '"results in"' in prompt and "(correlation -0.72)" in prompt
+
+
 def test_flags_are_tagged_facts_too(shop):
     _, _, sheet, _ = shop
     flag_ids = [fact_id for fact_id in sheet.lines if fact_id.startswith("F")]

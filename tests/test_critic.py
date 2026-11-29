@@ -48,6 +48,16 @@ def test_system_prompt_follows_the_section_order():
     assert positions == sorted(positions)
 
 
+def test_prompt_asks_for_everyday_link_wording_without_causes():
+    from backend.agents.critic import SYSTEM_PROMPT as prompt
+    assert "tend to get lower ratings" in prompt
+    assert '"results in"' in prompt and "(correlation -0.72)" in prompt
+
+
+def test_prompt_counts_a_repeat_as_filler():
+    assert "says the same as another insight" in SYSTEM_PROMPT
+
+
 def test_message_holds_the_plan_every_fact_and_each_insight_with_its_tags(shop):
     result, client = critique(shop, reviews())
     message = client.user_message(0)
@@ -121,6 +131,15 @@ def test_round_two_failing_keeps_the_round_one_rewrite(shop):
     result, _ = critique(shop, reviews(first), error)
     assert result.status == "done"
     assert result.insights[0].headline == "Late orders get worse ratings."
+
+
+def test_two_insights_reworded_into_the_same_sentence_keep_only_the_first(shop):
+    # Seen in the first live critic run: two insights about one link both became this sentence
+    same = "Orders that take longer to arrive get lower ratings."
+    result, _ = critique(shop, reviews({"number": 3, "problem": "unclear", "headline": same}), reviews())
+    assert [i.headline for i in result.insights] == [same, "North orders average 116.8, South orders 37.22."]
+    assert result.stats.repeats_removed == 1 and result.stats.removed == 1
+    assert result.changes[-1].reason == "repeats insight 1"
 
 
 # ---------------------------------------------------------------------------
