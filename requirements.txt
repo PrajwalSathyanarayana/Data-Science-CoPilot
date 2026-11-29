@@ -19,3 +19,5 @@ openpyxl==3.1.5
 xlrd==2.0.2
 python-dotenv
 pyarrow  # stores the cleaned upload compressed (Parquet)
+kaleido==1.5.2  # exports the report's Plotly charts as vector PDFs (needs a headless Chrome: plotly_get_chrome)
+pypdf==7.2.0  # places those chart PDFs onto the report's pages
