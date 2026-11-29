@@ -48,21 +48,23 @@ flowchart LR
     class G,H,I,J online
     class K,L,M output
 
-    click B "backend/utils/file_handler.py"
-    click C "backend/agents/file_check.py"
-    click D "backend/agents/planner.py"
-    click E "backend/agents/orchestrator.py"
-    click F "backend/tools/visualization_analyzer.py"
-    click G "backend/agents/planner.py"
-    click H "backend/agents/insight_generator.py"
-    click I "backend/agents/critic.py"
-    click J "backend/agents/hypothesis.py"
-    click L "backend/utils/report_builder.py"
-    click M "backend/tools/notebook_generator.py"
 ```
 
 **Green:** steps that run offline (reading the file and every calculation). **Blue:** AI agents.
-**Orange:** what you get at the end. Click a step to open its code.
+**Orange:** what you get at the end.
+
+| Step | Code |
+|---|---|
+| Read and clean | [file_handler.py](backend/utils/file_handler.py) |
+| File check | [file_check.py](backend/agents/file_check.py) |
+| Column scan, Planner agent | [planner.py](backend/agents/planner.py) |
+| Statistical tools | [orchestrator.py](backend/agents/orchestrator.py), [tools/](backend/tools) |
+| Charts | [visualization_analyzer.py](backend/tools/visualization_analyzer.py) |
+| Insight agent | [insight_generator.py](backend/agents/insight_generator.py) |
+| Review agents | [insight_screener.py](backend/agents/insight_screener.py), [critic.py](backend/agents/critic.py) |
+| Suggestions agent | [hypothesis.py](backend/agents/hypothesis.py) |
+| PDF | [report_builder.py](backend/utils/report_builder.py) |
+| Notebook | [notebook_generator.py](backend/tools/notebook_generator.py) |
 
 | Agent | What it does |
 |---|---|
@@ -142,57 +144,61 @@ in `scripts/smoke/`; a few accept `--live` for a real, paid run.
 ## Project structure
 
 ```
-backend/
-  app.py                    app setup: routes, upload size limit, background jobs
-  config.py                 every setting and limit in one place
-  agents/
-    planner.py              column scan and the planner agent
-    planner_context.py      what the planner reads, safely prepared
-    orchestrator.py         runs the tools in parallel within safety limits
-    file_check.py           which columns can be predicted, and the questions a file needs
-    insight_context.py      the facts the insight agent works from
-    insight_generator.py    the insight agent
-    insight_checks.py       checks on every insight before it is used
-    insight_screener.py     review agent: removes off-topic or injected text
-    critic.py               review agent: checks wording against the data
-    critic_checks.py        checks on the reviewer's rewrites
-    hypothesis.py           the suggestions agent: what to test, which models
-    hypothesis_checks.py    checks on every suggestion
-    model_choices.py        models available in the installed scikit-learn
-    model_readiness.py      whether a file can support a model
-  tools/
-    dataset_inspector.py    shape, column types, summary statistics
-    missing_value_analyzer.py
-    outlier_analyzer.py
-    correlation_analyzer.py relationships, with the right measure per column type
-    visualization_analyzer.py  the report's charts
-    notebook_generator.py   the re-check notebook
-  routes/                   preview, analyze, status, download, health
-  models/                   data models, including the public report the website receives
-  db/
-    base.py                 the accounts database interface
-    fake.py                 in-memory version used by the tests
-    records.py              profiles, reports and settings
-  utils/
-    file_handler.py         reads CSV and Excel: encodings, separators, units
-    llm_client.py           the single place that calls the AI
-    token_manager.py        keeps every AI input within its budget
-    job_runner.py           background analyses
-    report_builder.py       the PDF report
-    chart_export.py         charts as vector graphics for the PDF
-    column_labels.py        readable column names for charts
-    usage_limits.py         report limits, the monthly budget, refunds
-    signup_guard.py         sign-up protections and the bot check
-    report_store.py         saved reports and short-lived previews
-    signed_links.py         download links that expire after an hour
-    metrics_log.py          per-report timings and costs (no file contents)
-  assets/                   fonts (with their licences) and the throwaway-email list
-supabase/migrations/        database schema with row level security
-scripts/
-  analyze_file.py           runs one file through the whole system (developer tool)
-  generate_sample_data.py   builds the sample datasets
-  smoke/                    one smoke script per module, printing expected vs actual
-tests/                      unit and regression tests, and the sample datasets
-legal/                      privacy policy and terms of service
-.github/workflows/          continuous integration
+strata/
+├── backend/
+│   ├── app.py                       app setup: routes, upload size limit, background jobs
+│   ├── config.py                    every setting and limit in one place
+│   ├── agents/
+│   │   ├── planner.py               column scan and the planner agent
+│   │   ├── planner_context.py       what the planner reads, safely prepared
+│   │   ├── orchestrator.py          runs the tools in parallel within safety limits
+│   │   ├── file_check.py            which columns can be predicted, and the questions a file needs
+│   │   ├── insight_context.py       the facts the insight agent works from
+│   │   ├── insight_generator.py     the insight agent
+│   │   ├── insight_checks.py        checks on every insight before it is used
+│   │   ├── insight_screener.py      review agent: removes off-topic or injected text
+│   │   ├── critic.py                review agent: checks wording against the data
+│   │   ├── critic_checks.py         checks on the reviewer's rewrites
+│   │   ├── hypothesis.py            the suggestions agent: what to test, which models
+│   │   ├── hypothesis_checks.py     checks on every suggestion
+│   │   ├── model_choices.py         models available in the installed scikit-learn
+│   │   └── model_readiness.py       whether a file can support a model
+│   ├── tools/
+│   │   ├── dataset_inspector.py     shape, column types, summary statistics
+│   │   ├── missing_value_analyzer.py
+│   │   ├── outlier_analyzer.py
+│   │   ├── correlation_analyzer.py  relationships, with the right measure per column type
+│   │   ├── visualization_analyzer.py  the report's charts
+│   │   └── notebook_generator.py    the re-check notebook
+│   ├── routes/                      preview, analyze, status, download, account, health
+│   ├── models/                      data models, including the public report the website receives
+│   ├── db/
+│   │   ├── base.py                  the accounts database interface
+│   │   ├── fake.py                  in-memory version used by the tests
+│   │   └── records.py               profiles, reports and settings
+│   ├── utils/
+│   │   ├── file_handler.py          reads CSV and Excel: encodings, separators, units
+│   │   ├── llm_client.py            the single place that calls the AI
+│   │   ├── token_manager.py         keeps every AI input within its budget
+│   │   ├── job_runner.py            background analyses
+│   │   ├── report_builder.py        the PDF report
+│   │   ├── chart_export.py          charts as vector graphics for the PDF
+│   │   ├── column_labels.py         readable column names for charts
+│   │   ├── accounts.py              who is calling, and their report limits
+│   │   ├── usage_limits.py          report limits, the monthly budget, refunds
+│   │   ├── signup_guard.py          sign-up protections and the bot check
+│   │   ├── report_store.py          saved reports and short-lived previews
+│   │   ├── signed_links.py          download links that expire after an hour
+│   │   └── metrics_log.py           per-report timings and costs (no file contents)
+│   └── assets/                      fonts (with their licences) and the throwaway-email list
+├── supabase/
+│   └── migrations/                  database schema with row level security
+├── scripts/
+│   ├── analyze_file.py              runs one file through the whole system (developer tool)
+│   ├── generate_sample_data.py      builds the sample datasets
+│   └── smoke/                       one smoke script per module, printing expected vs actual
+├── tests/                           unit and regression tests, and the sample datasets
+├── legal/                           privacy policy and terms of service
+└── .github/
+    └── workflows/                   continuous integration
 ```
