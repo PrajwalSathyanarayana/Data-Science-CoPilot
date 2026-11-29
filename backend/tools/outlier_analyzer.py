@@ -137,6 +137,10 @@ def _check_column(position: int, name: str, series: pd.Series) -> Union[Dict[str
         "log_scale": log_scale,
         "lower": low,
         "upper": high,
+        # The range as shown to readers: the fences, but never beyond the values that occur. A fence of -4 for
+        # basket sizes of 1 or more is right for the maths and meaningless to a reader, so it is shown as 1
+        "shown_lower": float(max(low, rest.min())),
+        "shown_upper": float(min(high, rest.max())),
         "low_count": int(is_low.sum()),
         "high_count": int(is_high.sum()),
         "outlier_count": int(flagged.size),
@@ -287,7 +291,7 @@ def _column_line(column: Dict[str, Any]) -> str:
             scale += f", few different values: only values under {OUTLIER_RARE_PCT:g}% of rows flagged"
         parts.append(
             f"{' and '.join(counts)} ({format_pct(column['outlier_pct'])}), "
-            f"normal range {format_number(column['lower'])} to {format_number(column['upper'])}{scale}"
+            f"normal range {format_number(column['shown_lower'])} to {format_number(column['shown_upper'])}{scale}"
         )
     if column["highest"]:
         parts.append("highest: " + ", ".join(format_number(v) for v in column["highest"]))

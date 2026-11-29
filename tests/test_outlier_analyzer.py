@@ -70,7 +70,7 @@ def orders_result():
 
 def test_typos_are_shown_with_the_most_extreme_values(customer_result):
     # Two 999 typos and one real 76-year-old: the extreme values let the LLM tell them apart
-    assert line_for(customer_result.summary, "age") == "- age: 5 high (0.5%), normal range 5.5 to 73.5, highest: 999, 999, 76"
+    assert line_for(customer_result.summary, "age") == "- age: 5 high (0.5%), normal range 18 to 73.5, highest: 999, 999, 76"
 
 
 def test_typos_do_not_switch_a_column_to_the_log_scale(customer_result):
@@ -88,7 +88,7 @@ def test_long_tailed_column_uses_the_log_scale(customer_result):
 
 def test_mostly_zero_column_is_checked_among_the_other_values(customer_result):
     assert line_for(customer_result.summary, "discount_pct") == (
-        "- discount_pct: 68% are 0; checked among the other 315 values, 1 high (0.32%), normal range -7 to 41, highest: 95"
+        "- discount_pct: 68% are 0; checked among the other 315 values, 1 high (0.32%), normal range 5 to 41, highest: 95"
     )
 
 
@@ -99,7 +99,7 @@ def test_flagged_row_numbers_start_at_one_and_most_extreme_first(customer_result
 
 def test_few_value_column_flags_only_rare_values_outside_the_range(orders_result):
     assert line_for(orders_result.summary, "basket_items") == (
-        "- basket_items: 1 high (0.33%), normal range -4 to 12, few different values: only values under 1% of rows flagged, highest: 200"
+        "- basket_items: 1 high (0.33%), normal range 1 to 12, few different values: only values under 1% of rows flagged, highest: 200"
     )
     assert column(orders_result.payload, "support_calls")["highest"] == [60]
 
@@ -219,3 +219,11 @@ def test_awkward_inputs_succeed_with_strict_json(make_df):
     assert result.success, result.error
     json.dumps(result.payload, allow_nan=False)
     assert estimate_tokens(result.summary) <= TOOL_SUMMARY_MAX_TOKENS
+
+
+def test_shown_range_never_goes_beyond_the_values_that_occur(customer_result):
+    # The fences stay as computed (charts and the notebook re-check use them); only what readers see is clipped
+    age = next(c for c in customer_result.payload["columns"] if c["name"] == "age")
+    assert age["lower"] == 5.5 and age["shown_lower"] == 18
+    assert age["shown_upper"] == age["upper"] == 73.5  # 999 is above it, so the fence itself is shown
+

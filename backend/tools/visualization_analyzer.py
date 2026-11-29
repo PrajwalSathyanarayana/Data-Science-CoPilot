@@ -271,7 +271,7 @@ def _box_chart(df: pd.DataFrame, column: Dict[str, Any]) -> Dict[str, Any]:
     layout = {"yaxis_type": "log"} if column["log_scale"] else {}
     caption = (
         f"{column['outlier_count']:,} outlier(s) ({format_pct(column['outlier_pct'])}), normal range "
-        f"{format_number(column['lower'])} to {format_number(column['upper'])}"
+        f"{format_number(column.get('shown_lower', column['lower']))} to {format_number(column.get('shown_upper', column['upper']))}"
         + (", log scale" if column["log_scale"] else "")
         + (f"; {column['dominant']['share']:.0%} of rows are {format_number(column['dominant']['value'])} and not shown" if column["dominant"] else "")
     )
