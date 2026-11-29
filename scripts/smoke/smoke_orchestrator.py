@@ -54,7 +54,8 @@ def main() -> None:
     runner.check("tools in priority order", ALL_TOOLS, [r.tool_name for r in run.tool_results])
     runner.check("all succeeded", True, all(r.success for r in run.tool_results))
     runner.check("target, problem type", ("storm_warning", "classification"), (run.plan.target_column, run.plan.problem_type))
-    runner.check("summary tokens per tool", [190, 30, 190, 227, 236], [estimate_tokens(r.summary) for r in run.tool_results])
+    # The chart list (last) names each chart's kind for the insight writer, e.g. "(bar)"
+    runner.check("summary tokens per tool", [190, 30, 190, 227, 267], [estimate_tokens(r.summary) for r in run.tool_results])
     runner.check("finished early", False, run.finished_early)
     runner.check("no refresh (nothing converted)", False, "dataset_inspector_refresh" in run.step_timings_ms)
 
