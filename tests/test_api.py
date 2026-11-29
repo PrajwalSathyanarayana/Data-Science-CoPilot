@@ -54,12 +54,14 @@ WEATHER_INSIGHTS = [
     answer(reviews=[]),
 ]
 INSIGHT_DECLINED = make_response("", stop_reason="refusal")
+SUGGESTIONS_DECLINED = make_response("", stop_reason="refusal")
 
 
-def make_client(store, answers=1, max_upload_bytes=None, queue_max=10, insights=None):
+def make_client(store, answers=1, max_upload_bytes=None, queue_max=10, insights=None, suggestions=None):
     """An app with a fake Claude: per upload, the planner's answer, then the insight writer declining
-    (so the report uses the tools' own lines) unless `insights` scripts its answers."""
-    per_upload = [answer(**WEATHER_ANSWER), *(insights or [INSIGHT_DECLINED])]
+    (so the report uses the tools' own lines) unless `insights` scripts its answers (and the critic's), then
+    the suggestions: declined (Python's basics) unless `suggestions` scripts them."""
+    per_upload = [answer(**WEATHER_ANSWER), *(insights or [INSIGHT_DECLINED]), *(suggestions or [SUGGESTIONS_DECLINED])]
     client = ScriptedClient(per_upload * answers)
     runner = JobRunner(store, client=client, queue_max=queue_max, metrics=metrics_for(store))
     kwargs = {} if max_upload_bytes is None else {"max_upload_bytes": max_upload_bytes}
@@ -149,6 +151,43 @@ def test_a_bug_in_the_review_keeps_the_writers_insights(store, monkeypatch):
     assert status["status"] == "done"
     assert status["result"]["insights"]["insights"][0]["headline"] == "Storm warnings are rare: 14 of 340 days have one."
     assert status["result"]["critic"]["status"] == "skipped"
+
+
+def test_finished_job_holds_hypotheses_and_real_models(store):
+    reply = answer(
+        hypotheses=[{"statement": "Storm days get more rain.", "how_to_check": "Compare rainfall_mm on storm and other days."}],
+        models=[{"model": "LogisticRegression", "why": "Simple, with class weights for the rare storm days."},
+                {"model": "MadeUpForest", "why": "Fast."}],
+        readiness="ready",
+    )
+    # The made-up model is sent back once; the fix returns nothing, so it is dropped
+    client, runner = make_client(store, suggestions=[reply, answer(models=[])])
+    with client:
+        status = finished_status(client, runner, upload(client, config={"hypothesis_count": 2, "model_rec_count": 2}).json()["report_id"])
+    suggestions = status["result"]["suggestions"]
+    assert suggestions["section"] == "models" and suggestions["hypotheses_source"] == "llm"
+    assert [m["class_name"] for m in suggestions["models"]] == ["LogisticRegression"]  # the made-up one was dropped
+    assert suggestions["models"][0]["display_name"] == "Logistic regression"
+
+
+def test_declined_suggestions_still_give_python_basics(store):
+    client, runner = make_client(store)
+    with client:
+        status = finished_status(client, runner, upload(client).json()["report_id"])
+    suggestions = status["result"]["suggestions"]
+    assert (suggestions["hypotheses_source"], suggestions["models_source"]) == ("fallback", "fallback")
+    assert [m["class_name"] for m in suggestions["models"]] == ["LogisticRegression"]
+
+
+def test_a_bug_in_the_suggestion_step_never_loses_the_report(store, monkeypatch):
+    def broken(*args, **kwargs):
+        raise KeyError("a bug")
+    monkeypatch.setattr("backend.utils.job_runner.generate_suggestions", broken)
+    client, runner = make_client(store)
+    with client:
+        status = finished_status(client, runner, upload(client).json()["report_id"])
+    assert status["status"] == "done"
+    assert status["result"]["suggestions"]["fallback_reason"] == "the suggestion step failed unexpectedly"
 
 
 def test_declined_insights_still_give_a_report_with_the_tools_lines(store):
@@ -469,6 +508,8 @@ def test_each_finished_job_writes_one_metrics_line(store):
     assert 0 < line["tokens_est"]["summaries"] < line["tokens_est"]["payloads"]
     assert {"planner", "total", "insights", "critic"} <= set(line["step_timings_ms"])
     assert line["critic"]["status"] == "not_run"  # the tools' own lines aren't reviewed
+    assert line["suggestions"]["models_source"] == "fallback" and line["suggestions"]["readiness"] == "ready"
+    assert "suggestions" in line["step_timings_ms"]
     assert line["insights"]["source"] == "fallback" and line["insights"]["kept"] == 0
     assert line["insights"]["fallback_findings"] > 0
 

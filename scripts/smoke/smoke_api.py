@@ -58,9 +58,9 @@ def main() -> None:
     logging.disable(logging.WARNING)
     runner_out = SmokeRunner("API: upload, background job, status, downloads")
     store = ReportStore(tempfile.mkdtemp())
-    # The fake planner answers weather; every later call (the insight writer, the other files' planner) is declined,
-    # so each report uses the Python fallbacks and still comes out whole
-    fake = ScriptedClient([answer(**WEATHER_ANSWER)] + [make_response("", stop_reason="refusal")] * 7)
+    # The fake planner answers weather; every later call (the insight writer, the suggestions, the other files'
+    # planner) is declined, so each report uses the Python fallbacks and still comes out whole
+    fake = ScriptedClient([answer(**WEATHER_ANSWER)] + [make_response("", stop_reason="refusal")] * 15)
     jobs = JobRunner(store, client=fake, metrics=MetricsLog(os.path.join(store.root, "metrics", "runs.jsonl")))
     app = create_app(store, jobs, max_upload_bytes=50 * 1024 * 1024)
 
