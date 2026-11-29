@@ -50,7 +50,8 @@ def test_system_prompt_follows_the_section_order():
 
 def test_prompt_asks_for_everyday_link_wording_without_causes():
     from backend.agents.critic import SYSTEM_PROMPT as prompt
-    assert "tend to get lower ratings" in prompt
+    assert "The longer X, the lower Y tends to be" in prompt  # a pattern that fits any file
+    assert "Patients who wait longer" in prompt and "Stations higher up" in prompt  # examples from other files
     assert '"results in"' in prompt and "(correlation -0.72)" in prompt
 
 

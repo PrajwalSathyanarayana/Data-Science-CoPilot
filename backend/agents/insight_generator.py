@@ -75,8 +75,10 @@ what the measurements mean, in plain words for business readers and in technical
   Mahalanobis). At most {INSIGHT_HEADLINE_MAX_CHARS} characters after the numbers are filled in. Detail: at most
   {INSIGHT_DETAIL_MAX_CHARS}.
 - Describe links, not causes, unless the facts show a cause: never "causes", "leads to", "results in" or
-  "because of". Use everyday wording that a reader understands at once, such as
-  "Orders that take longer to arrive tend to get lower ratings", "The longer X, the lower Y tends to be" or
+  "because of". Use everyday wording that a reader understands at once. Patterns that fit any file:
+  "The longer X, the lower Y tends to be", "Rows where A is 'yes' are more often B",
+  "Group P averages more Q than group R". The same style on different files:
+  "Patients who wait longer tend to rate their visit lower", "Stations higher up tend to record colder days",
   "Returned orders are more often late".
 - Headline: don't repeat a number or a measure in brackets, like "(correlation -0.72)"; the detail has them.
 - Use only column names and chart IDs that appear in the context.
