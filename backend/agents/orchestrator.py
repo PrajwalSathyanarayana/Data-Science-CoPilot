@@ -221,6 +221,7 @@ def run_analysis(
                 focus_columns=plan.focus_columns,
                 column_flags=plan.flags,
                 date_dayfirst=date_dayfirst,
+                column_labels=plan.column_labels,
             )
         })
         timings.update(tool_times)
