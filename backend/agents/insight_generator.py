@@ -131,7 +131,7 @@ def _shown(name: str) -> str:
     return neutralise_tags(cut_text(str(name), PROMPT_COLUMN_NAME_MAX_CHARS))
 
 
-def _plan_section(run: AnalysisRun) -> str:
+def plan_section(run: AnalysisRun) -> str:
     plan = run.plan
     target = f"{_shown(plan.target_column)} (chosen by the {plan.target_source})" if plan.target_column else "none"
     focus = ", ".join(_shown(c) for c in plan.focus_columns) or "none"
@@ -169,7 +169,7 @@ def build_insight_context(run: AnalysisRun, columns: Sequence[str]) -> Tuple[str
     The plan, column list and chart list go in whole; the facts fill the rest of the budget, most important
     tools first. Everything sits inside one tagged block that the system prompt calls data.
     """
-    fixed = [_plan_section(run), _columns_section(run, columns), _charts_section(_tool(run, "visualization_analyzer"))]
+    fixed = [plan_section(run), _columns_section(run, columns), _charts_section(_tool(run, "visualization_analyzer"))]
     budget = int(INSIGHT_GENERATOR_MAX_TOKENS * (1 - SAFETY_MARGIN)) - estimate_tokens(SYSTEM_PROMPT)
     facts_budget = max(budget - estimate_tokens("\n\n".join(fixed)), 1)
 
