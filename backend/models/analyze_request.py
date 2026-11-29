@@ -13,7 +13,6 @@ class AnalyzeConfig(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     target_column: Optional[str] = Field(default=None, min_length=1, max_length=500)
-    analysis_depth: Literal["quick", "full"] = "full"
     hypothesis_count: int = Field(default=3, ge=1, le=10)
     model_rec_count: int = Field(default=3, ge=1, le=10)
     # True = dates are dd/mm/yyyy, False = mm/dd/yyyy, missing = work it out from the data

@@ -4,6 +4,7 @@ from typing import Dict, List, Optional
 from pydantic import BaseModel, Field, model_validator
 
 from .analysis_plan import AnalysisPlan
+from .insight import InsightResult
 from .llm_response import LLMResponse
 from .tool_result import ToolResult
 
@@ -11,8 +12,8 @@ from .tool_result import ToolResult
 class AnalysisRun(BaseModel):
     """The plan, every tool result (failed ones included) and how the run went.
 
-    The ranked flags live in `plan.flags`. The agents (insights, critic, hypotheses) add their output
-    later; the final report is built from this.
+    The ranked flags live in `plan.flags`. The agents add their output after the tools (insights now;
+    critic and hypotheses later); the final report is built from this.
     """
 
     plan: AnalysisPlan
@@ -26,9 +27,16 @@ class AnalysisRun(BaseModel):
     finish_reason: Optional[str] = None
     # Wall time per step in milliseconds, plus one entry per tool (for the speed metrics)
     step_timings_ms: Dict[str, int] = Field(default_factory=dict)
+    # The insight step's result: checked insights, or the tools' own lines if the AI step failed. None = not run
+    insights: Optional[InsightResult] = None
 
     @model_validator(mode="after")
     def _reason_matches_flag(self) -> "AnalysisRun":
         if self.finished_early != (self.finish_reason is not None):
             raise ValueError("finish_reason must be set exactly when finished_early is True")
         return self
+
+    @property
+    def all_llm_calls(self) -> List[LLMResponse]:
+        """Every Claude call for this upload: the planner's, then the agents' (for the cost and token totals)."""
+        return [*self.llm_calls, *(self.insights.llm_calls if self.insights is not None else [])]
