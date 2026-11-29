@@ -2,13 +2,13 @@
 import logging
 import re
 from pathlib import Path
-from typing import Any, Dict, List, Mapping, Optional, Sequence
+from typing import Any, Dict, List, Mapping, Optional, Sequence, Union
 
 import nbformat
 import pandas as pd
 
 from ..config import CHART_MAX_BOXES, OUTLIER_IQR_K, OUTLIER_RARE_PCT, REPORTS_DIR
-from ..models import ToolResult
+from ..models import HypothesisResult, Insight, ToolResult
 from ..utils.file_handler import UNIT_DECIMALS, LoadedFile
 from ..utils.formatting import format_pct
 from ..utils.text_safety import to_plain_markdown
@@ -284,11 +284,49 @@ def _outlier_cells(nb: _Notebook, df: pd.DataFrame, outliers: Mapping[str, Any])
         nb.code(f"df.iloc[{rows!r}][{check['columns']!r}]", finding="most unusual rows")
 
 
-def _insight_cells(nb: _Notebook, insights: Sequence[str]) -> None:
-    cleaned = [_md(text).strip() for text in insights]
-    cleaned = [text for text in cleaned if text]
+# Where in this notebook each kind of fact is re-checked, by the fact's letter (D6, M3, C10, O5)
+RECHECKED_IN = {"D": "Overview", "M": "Missing values", "C": "Relationships between columns", "O": "Outliers"}
+
+
+def _insight_line(insight: Union[str, Insight]) -> str:
+    if isinstance(insight, str):
+        return _md(insight).strip()
+    sections = list(dict.fromkeys(RECHECKED_IN[f[0]] for f in insight.fact_ids if f[:1] in RECHECKED_IN))
+    key = "**Key finding.** " if insight.key_finding else ""
+    where = f" *Re-checked above in: {', '.join(sections)}.*" if sections else ""
+    return f"{key}**{_md(insight.headline).strip()}** {_md(insight.detail).strip()}{where}"
+
+
+def _insight_cells(nb: _Notebook, insights: Sequence[Union[str, Insight]]) -> None:
+    """The report's final insights as text. Their numbers come from the same facts the cells above re-check."""
+    cleaned = [line for line in (_insight_line(i) for i in insights) if line]
     if cleaned:
         nb.markdown("## Insights\n\n" + "\n".join(f"- {text}" for text in cleaned))
+
+
+def _suggestion_cells(nb: _Notebook, suggestions: Optional[HypothesisResult]) -> None:
+    """What to test next and the suggested models, as text (the model names are real scikit-learn classes)."""
+    if suggestions is None:
+        return
+    if suggestions.hypotheses:
+        lines = [f"{h.number}. **{_md(h.statement).strip()}** How to check it: {_md(h.how_to_check).strip()}"
+                 for h in suggestions.hypotheses]
+        nb.markdown("## What to test next\n\n" + "\n".join(lines))
+    title = "Ways to find groups" if suggestions.section == "groups" else "Models to try"
+    readiness = suggestions.readiness
+    notes = [f"- {_md(line).strip()}" for line in readiness.reasons + readiness.cautions]
+    models = [f"{m.number}. **{_md(m.display_name)}** (scikit-learn `{m.class_name}`): {_md(m.why).strip()}"
+              for m in suggestions.models]
+    hint = ["Choose a column to predict and re-run to get model suggestions."] if suggestions.choose_target_hint else []
+    if notes or models or hint:
+        parts = [f"## {title}"]
+        if notes:
+            heading = "**Not ready for a model:**" if readiness.level == "not_ready" else "**Before you train a model:**"
+            parts.append(heading + "\n" + "\n".join(notes))
+        if models:
+            parts.append("\n".join(models))
+        parts += hint
+        nb.markdown("\n\n".join(parts))
 
 
 # --- entry point ---
@@ -298,8 +336,9 @@ def generate_notebook(
     dataset_name: str,
     report_id: str,
     tool_payloads: Optional[Mapping[str, Mapping[str, Any]]] = None,
-    insights: Optional[Sequence[str]] = None,
+    insights: Optional[Sequence[Union[str, Insight]]] = None,
     output_dir: Optional[str] = None,
+    suggestions: Optional[HypothesisResult] = None,
 ) -> ToolResult:
     """Write reports/<report_id>/notebook.ipynb (or into `output_dir`, if given) and return what it contains.
 
@@ -323,6 +362,7 @@ def generate_notebook(
         _relationship_cells(nb, df, payloads.get("correlation_analyzer", {}))
         _outlier_cells(nb, df, payloads.get("outlier_analyzer", {}))
         _insight_cells(nb, insights or [])
+        _suggestion_cells(nb, suggestions)
 
         notebook = nbformat.v4.new_notebook()
         notebook.cells = nb.cells

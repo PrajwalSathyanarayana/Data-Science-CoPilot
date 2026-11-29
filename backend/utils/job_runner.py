@@ -114,7 +114,9 @@ class JobRunner:
             self._update(job, step="writing the notebook")
             payloads: Mapping[str, Mapping[str, Any]] = {r.tool_name: r.payload for r in run.tool_results if r.success}
             run.tool_results.append(generate_notebook(
-                loaded, job.dataset_name, job.report_id, tool_payloads=payloads, output_dir=self.store.folder(job.report_id)
+                loaded, job.dataset_name, job.report_id, tool_payloads=payloads, output_dir=self.store.folder(job.report_id),
+                insights=run.insights.insights if run.insights is not None else [],
+                suggestions=run.suggestions,
             ))
 
             self._update(job, step="saving the report")
