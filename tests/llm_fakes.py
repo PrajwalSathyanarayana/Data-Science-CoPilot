@@ -11,7 +11,7 @@ def make_response(text: str = "{}", stop_reason: str = "end_turn", model: str = 
     return SimpleNamespace(
         content=[SimpleNamespace(type="thinking", thinking=""), SimpleNamespace(type="text", text=text)],
         stop_reason=stop_reason,
-        stop_details=SimpleNamespace(category="cyber") if stop_reason == "refusal" else None,
+        stop_details=SimpleNamespace(category="scripted_test_refusal") if stop_reason == "refusal" else None,
         model=model,
         usage=SimpleNamespace(input_tokens=900, output_tokens=400, iterations=None),
     )

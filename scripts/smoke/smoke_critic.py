@@ -59,8 +59,9 @@ def offline_checks() -> None:
     round_one = answer(reviews=[
         {"number": 1, "problem": "misreads_fact", "reason": "the link is negative",
          "headline": "Slower deliveries go with lower ratings."},
+        # As in the first live run: the cause claim is reworded into the same sentence as insight 1
         {"number": 3, "problem": "claims_cause", "reason": "the facts show a link, not a cause",
-         "headline": "Slower deliveries tend to come with lower ratings.",
+         "headline": "Slower deliveries go with lower ratings.",
          "detail": f"delivery_days & rating: Spearman {{{delivery}.2}}; a link, not proof of cause."},
         {"number": 4, "problem": "unclear", "reason": "a negative range for a count",
          "detail": f"basket_items: most baskets hold up to {{{basket}.4}} items; one holds {{{basket}.6}}."},
@@ -69,21 +70,20 @@ def offline_checks() -> None:
     client = ScriptedClient([round_one, answer(reviews=[])])
     result = critique_insights(run, df, insights, client=client)
 
-    runner.section("Round 1 fixes three, removes the filler; round 2 re-reads the three")
+    runner.section("Round 1 fixes three, removes the filler; round 2 re-reads the three; the repeat goes")
     runner.check("calls", 2, len(result.llm_calls))
     runner.check("round 2 reads only the reworded ones", (True, False),
                  ("Insight 4 (" in client.user_message(1), "Insight 2 (" in client.user_message(1)))
     runner.check("headlines after review", [
         "Slower deliveries go with lower ratings.",
         "North orders average 116.8, South orders 37.22.",
-        "Slower deliveries tend to come with lower ratings.",
         "One basket is far bigger than all the others.",
         "Loyalty points are missing for 93.3% of orders.",
     ], [i.headline for i in result.insights])
     runner.check("count detail no longer shows -4", "basket_items: most baskets hold up to 12 items; one holds 200.",
-                 result.insights[3].detail)
-    runner.check("stats: reworded / removed / still unclear", (3, 1, 0),
-                 (result.stats.reworded, result.stats.removed, result.stats.kept_unclear))
+                 result.insights[2].detail)
+    runner.check("stats: reworded / removed / repeats / still unclear", (2, 2, 1, 0),
+                 (result.stats.reworded, result.stats.removed, result.stats.repeats_removed, result.stats.kept_unclear))
     runner.check("no note", False, result.show_note)
     runner.finish()
 
@@ -124,6 +124,9 @@ def main() -> None:
     args = parser.parse_args()
     if args.live:
         logging.basicConfig(level=logging.WARNING, format="%(levelname)s %(name)s: %(message)s")
+        # The planner is scripted to decline in this script (so only the agent under test is paid for); its
+        # fallback warning is expected and would only look like a real refusal
+        logging.getLogger("backend.agents.planner").setLevel(logging.ERROR)
         live_run()
     else:
         logging.disable(logging.CRITICAL)

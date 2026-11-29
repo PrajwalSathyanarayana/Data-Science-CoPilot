@@ -521,8 +521,9 @@ def create_plan(
                     reason = f"the AI planner's answer failed the checks twice (first problem: {errors[0]})"
                     return PlanResult(plan=_fallback_plan(reason, ranked, checks, target_column), llm_calls=calls)
                 message = _correction(context.text, errors)
-    except LLMRefusalError:
-        logger.warning("Planner request was declined", exc_info=True)
+    except LLMRefusalError as exc:
+        # An expected outcome with its own fallback, not a crash: the reason is enough, no traceback
+        logger.warning("Planner request was declined: %s", exc)
         plan = _fallback_plan("the AI planner declined the request", ranked, checks, target_column)
         return PlanResult(plan=plan, llm_calls=calls)
     except LLMCallError as exc:

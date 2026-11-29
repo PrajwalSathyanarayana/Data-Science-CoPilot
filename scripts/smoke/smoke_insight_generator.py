@@ -111,6 +111,9 @@ def main() -> None:
     args = parser.parse_args()
     if args.live:
         logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
+        # The planner is scripted to decline in this script (so only the agent under test is paid for); its
+        # fallback warning is expected and would only look like a real refusal
+        logging.getLogger("backend.agents.planner").setLevel(logging.ERROR)
         live_run()
     else:
         logging.disable(logging.CRITICAL)
