@@ -5,6 +5,9 @@ guest's anonymous sign-in. The token is checked by an `Authenticator` (Supabase'
 tests). Before an analysis starts, the caller's limits and the site's budget are checked; when it ends, its real
 cost and outcome are recorded, with a refund if the failure was ours.
 
+Every account passes the sign-up checks once. Supabase asks the server before creating one; a guest who turns
+their sign-in into an account isn't a new account, so they're checked when they first start an analysis as one.
+
 A guest's report expires GUEST_REPORT_KEEP_DAYS after it was made. Signing up turns the guest's sign-in into an
 account with the same ID; the first request the server sees from it as an account removes the expiry.
 
@@ -24,8 +27,8 @@ from ..models import AnalysisRun
 from .metrics_log import llm_totals
 from .notifier import LogNotifier, Notifier
 from .report_store import utc_now
-from .signup_guard import network_id
-from .usage_limits import Caller, check_can_start, next_reset, record_outcome, record_start
+from .signup_guard import admit_account, network_id
+from .usage_limits import Caller, check_can_start, day_start, next_reset, record_outcome, record_start
 
 logger = logging.getLogger(__name__)
 
@@ -86,6 +89,7 @@ class Accounts:
     now: Callable[[], datetime] = utc_now
     # Accounts whose reports this server has already made permanent, so it's done once, not on every request
     _kept: Set[str] = field(default_factory=set, repr=False)
+    _admitted: Set[str] = field(default_factory=set, repr=False)  # accounts known to have passed the sign-up checks
 
     def identify(self, request: Request) -> Identity:
         """The signed-in user or guest making this request. 401 without a valid token."""
@@ -110,6 +114,23 @@ class Accounts:
     def forget(self, user_id: str) -> None:
         """After an account is deleted."""
         self._kept.discard(user_id)
+        self._admitted.discard(user_id)
+
+    def _admit(self, caller: Caller) -> None:
+        """403 (or 429 for the network limit) if this account hasn't passed the sign-up checks and doesn't now."""
+        if caller.user_id in self._admitted:
+            return
+        if not self.db.signup_checked(caller.user_id):
+            now = self.now()
+            decision = admit_account(self.db, caller.user_id, self.db.user_email(caller.user_id), caller.network, now)
+            if not decision.allowed:
+                network_limit = decision.reason == "network_signups"
+                raise HTTPException(status_code=429 if network_limit else 403, detail={
+                    "message": decision.message,
+                    "reason": decision.reason,
+                    "resets_on": (day_start(now) + timedelta(days=1)).isoformat() if network_limit else None,
+                })
+        self._admitted.add(caller.user_id)
 
     def visible_report(self, identity: Identity, report_id: str) -> Optional[ReportRecord]:
         """The report if this caller may see it now: their own (or an example), not deleted, not expired."""
@@ -129,6 +150,8 @@ class Accounts:
 
     def check_limits(self, caller: Caller) -> None:
         """429 with a message the person can act on when a limit or the site's budget stops a new report."""
+        if not caller.is_guest:
+            self._admit(caller)
         now = self.now()
         decision = check_can_start(self.db, caller, now)
         if not decision.allowed:

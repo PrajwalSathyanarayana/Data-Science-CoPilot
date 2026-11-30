@@ -6,44 +6,32 @@
 - **Sign-ups per network:** at most SIGNUPS_PER_NETWORK_PER_DAY new accounts a day from one network.
 - **Throwaway email addresses:** refused, using the public disposable-email-domains list (CC0, in
   backend/assets/disposable_email_domains.txt), checked against the domain and every parent domain.
-- **The bot check:** the browser gets a Cloudflare Turnstile token; the server confirms it with Cloudflare before a
-  sign-up or a guest session is created. Without a secret key the check is skipped in development and refused in
-  production.
+- **One check per account:** every account passes these checks once, recorded by its ID. Supabase asks the server
+  before it creates an account (backend/routes/auth_hook.py); a guest who turns their guest sign-in into an account
+  isn't a new account, so they are checked the first time they start an analysis as one.
+
+The bot check (Cloudflare Turnstile) is done by Supabase itself, for sign-ups, sign-ins, password resets and guest
+sign-ins, so it can't be skipped by calling Supabase directly.
 """
 import hashlib
 import hmac
 import ipaddress
-import json
-import logging
-import urllib.parse
-import urllib.request
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from functools import lru_cache
 from pathlib import Path
-from typing import Callable, FrozenSet, Optional
+from typing import FrozenSet, Optional
 
-from ..config import (
-    APP_ENV,
-    DOWNLOAD_SIGNING_KEY,
-    NETWORK_EVENTS_KEEP_DAYS,
-    SIGNUPS_PER_NETWORK_PER_DAY,
-    TURNSTILE_SECRET_KEY,
-)
+from ..config import DOWNLOAD_SIGNING_KEY, NETWORK_EVENTS_KEEP_DAYS, SIGNUPS_PER_NETWORK_PER_DAY
 from ..db import AccountsDatabase
 from .usage_limits import day_start
 
-logger = logging.getLogger(__name__)
-
 DISPOSABLE_LIST = Path(__file__).resolve().parent.parent / "assets" / "disposable_email_domains.txt"
-TURNSTILE_URL = "https://challenges.cloudflare.com/turnstile/v0/siteverify"
-TURNSTILE_TIMEOUT_SECONDS = 5
 
 MESSAGES = {
     "bad_email": "Please enter a valid email address.",
     "disposable_email": "Please use a permanent email address. Temporary inboxes can't be used to sign up.",
     "network_signups": "Too many accounts have been created from your network today. Please try again tomorrow.",
-    "bot_check": "We couldn't confirm you're a person. Please refresh the page and try again.",
 }
 
 
@@ -109,12 +97,14 @@ class SignupDecision:
     message: Optional[str] = None
 
 
-def check_signup(db: AccountsDatabase, email: str, network: Optional[str], now: datetime) -> SignupDecision:
-    """Whether a new account may be created: a real, permanent email address, and room left for this network."""
-    if email_domain(email) is None:
-        return SignupDecision(False, "bad_email", MESSAGES["bad_email"])
-    if is_disposable(email):
-        return SignupDecision(False, "disposable_email", MESSAGES["disposable_email"])
+def check_signup(db: AccountsDatabase, email: Optional[str], network: Optional[str], now: datetime) -> SignupDecision:
+    """Whether a new account may be created: a real, permanent email address, and room left for this network.
+    `email` is None for a Google, Microsoft or GitHub sign-in that shares no address: only the network is checked."""
+    if email is not None:
+        if email_domain(email) is None:
+            return SignupDecision(False, "bad_email", MESSAGES["bad_email"])
+        if is_disposable(email):
+            return SignupDecision(False, "disposable_email", MESSAGES["disposable_email"])
     if network is not None and db.count_network_events(network, "signup", day_start(now)) >= SIGNUPS_PER_NETWORK_PER_DAY:
         return SignupDecision(False, "network_signups", MESSAGES["network_signups"])
     return SignupDecision(True)
@@ -127,43 +117,12 @@ def record_signup(db: AccountsDatabase, network: Optional[str], now: datetime) -
     db.delete_network_events_before(now - timedelta(days=NETWORK_EVENTS_KEEP_DAYS))
 
 
-# ---------------------------------------------------------------------------
-# The bot check (Cloudflare Turnstile)
-# ---------------------------------------------------------------------------
-
-Poster = Callable[[str, dict], dict]
-
-
-def _post_form(url: str, fields: dict) -> dict:
-    data = urllib.parse.urlencode(fields).encode()
-    request = urllib.request.Request(url, data=data, method="POST")
-    with urllib.request.urlopen(request, timeout=TURNSTILE_TIMEOUT_SECONDS) as response:
-        return json.loads(response.read().decode())
-
-
-def verify_bot_check(
-    token: Optional[str], ip: Optional[str], secret: str = TURNSTILE_SECRET_KEY, app_env: str = APP_ENV,
-    post: Poster = _post_form,
-) -> bool:
-    """Ask Cloudflare whether the browser's Turnstile token is genuine.
-
-    No secret configured: allowed in development (with a log line), refused in production. Cloudflare unreachable or
-    a malformed answer: refused, so an outage can't open the door to bots.
-    """
-    if not secret:
-        if app_env.lower() == "production":
-            logger.error("Bot check refused: TURNSTILE_SECRET_KEY is not set in production")
-            return False
-        logger.info("Bot check skipped: no TURNSTILE_SECRET_KEY (development)")
-        return True
-    if not token:
-        return False
-    fields = {"secret": secret, "response": token}
-    if ip:
-        fields["remoteip"] = ip
-    try:
-        answer = post(TURNSTILE_URL, fields)
-    except Exception:
-        logger.warning("Bot check: Cloudflare couldn't be reached", exc_info=True)
-        return False
-    return bool(isinstance(answer, dict) and answer.get("success") is True)
+def admit_account(db: AccountsDatabase, user_id: str, email: Optional[str], network: Optional[str],
+                  now: datetime) -> SignupDecision:
+    """Run the sign-up checks for an account and, if it passes, count it against its network and record that it
+    was checked, so it's never checked or counted twice."""
+    decision = check_signup(db, email, network, now)
+    if decision.allowed:
+        record_signup(db, network, now)
+        db.mark_signup_checked(user_id, now)
+    return decision

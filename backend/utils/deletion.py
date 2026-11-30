@@ -10,6 +10,7 @@ no owner, so nothing links them back to the person.
 The clean-up runs every hour on the server:
 - guest reports past their 7 days are deleted, and the guest's sign-in once nothing of theirs is left
   (a guest who signed up in the meantime keeps everything)
+- guest sign-ins over 7 days old that never ran a report (or deleted it) are deleted
 - scrambled network records older than 31 days are deleted
 - files chosen for a preview and left unused for over an hour are deleted
 """
@@ -21,7 +22,7 @@ from typing import Optional
 
 from fastapi import HTTPException
 
-from ..config import NETWORK_EVENTS_KEEP_DAYS
+from ..config import GUEST_REPORT_KEEP_DAYS, NETWORK_EVENTS_KEEP_DAYS
 from ..db import ReportRecord
 from .accounts import Accounts, Identity
 from .report_files import ReportFiles
@@ -76,6 +77,7 @@ def delete_account(accounts: Accounts, files: ReportFiles, identity: Identity, c
 class CleanupResult:
     guest_reports: int = 0
     guests: int = 0
+    unused_guests: int = 0
     kept_for_new_accounts: int = 0
     network_records: int = 0
     previews: int = 0
@@ -112,6 +114,14 @@ def clean_up(accounts: Accounts, files: ReportFiles, store: ReportStore, now: Op
                 result.guests += 1
         except Exception:  # noqa: BLE001
             logger.exception("Couldn't delete an expired guest's sign-in")
+            result.failed += 1
+
+    for guest in db.stale_guests(now - timedelta(days=GUEST_REPORT_KEEP_DAYS)):
+        try:
+            db.delete_user(guest)
+            result.unused_guests += 1
+        except Exception:  # noqa: BLE001
+            logger.exception("Couldn't delete an unused guest sign-in")
             result.failed += 1
 
     result.network_records = db.delete_network_events_before(now - timedelta(days=NETWORK_EVENTS_KEEP_DAYS))
