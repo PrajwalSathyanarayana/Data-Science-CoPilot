@@ -11,7 +11,7 @@ import hashlib
 import sys
 from datetime import timedelta
 
-import httpx
+import httpx2 as httpx
 import jwt
 
 from backend.config import SUPABASE_PUBLISHABLE_KEY, SUPABASE_SECRET_KEY, SUPABASE_URL

@@ -7,7 +7,7 @@ Projects still on the older shared-secret tokens are checked by asking Supabase'
 import logging
 from typing import Optional
 
-import httpx
+import httpx2 as httpx
 import jwt
 
 from .accounts import Identity

@@ -7,7 +7,7 @@ settings and network records. It behaves exactly like `FakeDatabase` (the same t
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 
-import httpx
+import httpx2 as httpx
 
 from .base import ReportNotFound, UsernameTaken
 from .records import NetworkEventKind, Profile, ReportRecord, SiteSettings
