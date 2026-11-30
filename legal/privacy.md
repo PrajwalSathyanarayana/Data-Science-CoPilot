@@ -39,10 +39,12 @@ someone under 18 has an account, contact us and we will delete it.
   Microsoft or GitHub, we receive the basic profile that service shares (your name and email address). Passwords
   are stored only in hashed form by our sign-in provider; we never see them.
 - **Files you upload:** the CSV or Excel file and the settings you choose. While you choose settings, the file is
-  kept as uploaded for up to one hour. After the analysis, we keep a cleaned copy of the data (as Strata read it),
-  not the original file.
+  kept as uploaded for up to one hour. Once the analysis finishes, the file is deleted: we keep the report, not
+  your data.
 - **Reports:** the results of each analysis, the PDF, the notebook, and records such as when it ran and whether it
-  finished.
+  finished. We also keep the analysis details behind each report (the statistical summaries, a few example values
+  from your file, and how each step went) to check and improve the quality of reports. Only we can see them, and
+  they are deleted with the report or your account.
 - **Usage records:** how many reports you have run, and the cost and timing of each analysis. We use these to apply
   report limits and keep the service within its budget. They never contain your file's contents, file name or
   column names.
