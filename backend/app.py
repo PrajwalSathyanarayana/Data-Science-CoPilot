@@ -8,6 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from .config import ALLOWED_ORIGINS, APP_ENV, MAX_FILE_SIZE, UPLOAD_FORM_ALLOWANCE_BYTES
 from .routes import account, analyze, download, health, preview, status
 from .utils.accounts import Accounts
+from .utils.accounts_setup import accounts_from_config
 from .utils.job_runner import JobRunner
 from .utils.report_store import ReportStore
 from .utils.upload_limit import UploadSizeLimit
@@ -60,4 +61,4 @@ def create_app(
     return app
 
 
-app = create_app()
+app = create_app(accounts=accounts_from_config())
