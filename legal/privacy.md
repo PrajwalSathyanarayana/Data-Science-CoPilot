@@ -92,20 +92,23 @@ We use the following providers to run Strata. Each receives only what it needs t
 | Information | Kept for |
 |---|---|
 | A file while you choose settings | Up to 1 hour |
-| Guest reports and their files | 7 days, unless you create an account during that time |
+| Guest reports and their files | 7 days, unless you create an account during that time (the report page shows the time left) |
 | Your account, reports and files | Until you delete the report or your account |
 | Scrambled network information | 31 days |
-| Usage and cost records (no file contents) | 24 months |
+| Usage and cost records (no file contents or file names) | 24 months, including after a report or account is deleted |
 | Server logs | 30 days |
 
 When you delete something, it is removed from our backups within 30 days.
 
 ## 8. Your choices: download and deletion
 
-- **Delete a report** at any time from "My reports". Its files are deleted with it.
+- **Delete a report** at any time from "My reports". Its results, PDF, notebook and file name are deleted with it.
 - **Download your data** from your account page: your profile and your reports.
 - **Delete your account** from your account page by typing your username to confirm. This deletes your profile,
   reports, stored files and sign-in.
+- After a deletion we keep only the usage record described in section 3 (when a report ran, whether it finished
+  and what it cost), so we can keep the service within its budget. Once your account is deleted, these records
+  are no longer linked to you.
 - You can also make any of these requests by email at support.strata.app@gmail.com.
 
 ## 9. Security
