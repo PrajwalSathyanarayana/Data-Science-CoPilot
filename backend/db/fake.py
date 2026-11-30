@@ -23,18 +23,42 @@ class FakeDatabase:
         self._reports: Dict[str, ReportRecord] = {}
         self._settings = SiteSettings()
         self._network: List[tuple] = []  # (network, kind, at)
-        self._users: Dict[str, bool] = {}  # sign-in id -> is a guest
+        self._users: Dict[str, dict] = {}  # sign-in id -> {"is_guest", "email", "created_at"}
+        self._checked: Dict[str, datetime] = {}  # accounts that passed the sign-up checks
 
     # --- sign-ins ---
 
-    def add_user(self, user_id: str, is_guest: bool) -> None:
-        """For tests: a sign-in, as Supabase Auth would have it."""
+    def add_user(self, user_id: str, is_guest: bool, email: Optional[str] = None,
+                 created_at: Optional[datetime] = None) -> None:
+        """For tests: a sign-in, as Supabase Auth would have it. Adding an existing ID changes it (a guest who
+        signed up keeps their ID and when it was made)."""
         with self._lock:
-            self._users[user_id] = is_guest
+            made = self._users.get(user_id, {}).get("created_at") or created_at or _now()
+            self._users[user_id] = {"is_guest": is_guest, "email": email, "created_at": made}
 
     def user_is_guest(self, user_id: str) -> Optional[bool]:
         with self._lock:
-            return self._users.get(user_id)
+            user = self._users.get(user_id)
+            return user["is_guest"] if user is not None else None
+
+    def user_email(self, user_id: str) -> Optional[str]:
+        with self._lock:
+            user = self._users.get(user_id)
+            return user["email"] if user is not None else None
+
+    def stale_guests(self, older_than: datetime) -> List[str]:
+        with self._lock:
+            live_owners = {r.owner_id for r in self._reports.values() if r.deleted_at is None}
+            return [user_id for user_id, user in self._users.items()
+                    if user["is_guest"] and user["created_at"] < older_than and user_id not in live_owners]
+
+    def signup_checked(self, user_id: str) -> bool:
+        with self._lock:
+            return user_id in self._checked
+
+    def mark_signup_checked(self, user_id: str, at: datetime) -> None:
+        with self._lock:
+            self._checked[user_id] = at
 
     def delete_user(self, user_id: str) -> None:
         with self._lock:
@@ -44,6 +68,7 @@ class FakeDatabase:
                 raise ValueError("delete the user's reports before the user")
             self._users.pop(user_id, None)
             self._profiles.pop(user_id, None)
+            self._checked.pop(user_id, None)
             for report_id, report in list(self._reports.items()):
                 if report.owner_id == user_id:
                     self._reports[report_id] = report.model_copy(update={"owner_id": None})

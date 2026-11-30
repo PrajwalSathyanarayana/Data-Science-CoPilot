@@ -52,12 +52,21 @@ class AccountsDatabase(Protocol):
     def count_network_events(self, network: str, kind: NetworkEventKind, since: datetime) -> int: ...
     def delete_network_events_before(self, cutoff: datetime) -> int: ...
 
+    # --- sign-up checks ---
+    def signup_checked(self, user_id: str) -> bool:
+        """Whether this account has passed the sign-up checks."""
+    def mark_signup_checked(self, user_id: str, at: datetime) -> None: ...
+
     # --- sign-ins (Supabase Auth, through its admin API with the same secret key) ---
     def user_is_guest(self, user_id: str) -> Optional[bool]:
         """True for a guest's anonymous sign-in, False for an account, None if there is no such sign-in."""
+    def user_email(self, user_id: str) -> Optional[str]:
+        """The account's email address, or None (no such sign-in, or a provider that shared none)."""
+    def stale_guests(self, older_than: datetime) -> List[str]:
+        """Guest sign-ins made before `older_than` with no report left."""
     def delete_user(self, user_id: str) -> None:
-        """Delete the sign-in and, with it, the profile. Their reports must already be deleted: the rows stay,
-        with no owner, as usage records."""
+        """Delete the sign-in and, with it, the profile and its sign-up check. Their reports must already be
+        deleted: the rows stay, with no owner, as usage records."""
 
 
 class UsernameTaken(Exception):

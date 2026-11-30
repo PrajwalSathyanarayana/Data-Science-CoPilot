@@ -197,13 +197,14 @@ NETWORK_EVENTS_KEEP_DAYS = 31 # scrambled network records are deleted after this
 GUEST_REPORT_KEEP_DAYS = 7 # a guest's report is deleted this long after it was made, unless they sign up first
 CLEANUP_EVERY_SECONDS = 3600 # how often the server deletes expired guest reports, old network records and previews
 CLEANUP_FIRST_RUN_SECONDS = 60 # the first clean-up after the server starts
-# Cloudflare Turnstile (the bot check). Empty = not set up: allowed in development, refused when APP_ENV is production
-TURNSTILE_SECRET_KEY = os.getenv("TURNSTILE_SECRET_KEY", default="")
 # Supabase (accounts, database). All three set = accounts on; none set = open mode (development only).
 # The secret key skips every access rule: it stays on the server, never in the website or a commit
 SUPABASE_URL = os.getenv("SUPABASE_URL", default="")
 SUPABASE_PUBLISHABLE_KEY = os.getenv("SUPABASE_PUBLISHABLE_KEY", default="")
 SUPABASE_SECRET_KEY = os.getenv("SUPABASE_SECRET_KEY", default="")
+# Supabase signs its "before user created" call with this ("v1,whsec_..."), made when the hook is switched on in
+# the dashboard. Empty = the hook endpoint refuses every call, so no account is created unchecked
+SUPABASE_AUTH_HOOK_SECRET = os.getenv("SUPABASE_AUTH_HOOK_SECRET", default="")
 PREVIEW_TTL_SECONDS = 3600 # a chosen file is kept this long for the analysis to reuse, then deleted
 TARGET_WARN_MISSING_SHARE = 0.2 # a target missing in more rows than this share gets a warning
 TARGET_FAR_VALUE_IQR = 3.0 # values beyond Q3 + this x IQR (or below Q1 - it) are "far from the rest"

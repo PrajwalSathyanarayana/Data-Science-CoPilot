@@ -187,15 +187,37 @@ class SupabaseDatabase:
 
     # --- sign-ins ---
 
-    def user_is_guest(self, user_id: str) -> Optional[bool]:
+    def _user(self, user_id: str) -> Optional[Dict[str, Any]]:
         response = self._http.get(f"{self._admin}/{user_id}")
         if response.status_code == 404:
             return None
         if response.status_code >= 400:
             raise SupabaseError(f"GET user: {response.status_code}")
-        return bool(response.json().get("is_anonymous", False))
+        return response.json()
+
+    def user_is_guest(self, user_id: str) -> Optional[bool]:
+        user = self._user(user_id)
+        return bool(user.get("is_anonymous", False)) if user is not None else None
+
+    def user_email(self, user_id: str) -> Optional[str]:
+        user = self._user(user_id)
+        return (user.get("email") or None) if user is not None else None
+
+    def stale_guests(self, older_than: datetime) -> List[str]:
+        rows = self._call("POST", "rpc/stale_guests", json={"older_than": _iso(older_than)}).json()
+        return [str(row["id"]) for row in rows]
 
     def delete_user(self, user_id: str) -> None:
         response = self._http.delete(f"{self._admin}/{user_id}")
         if response.status_code >= 400 and response.status_code != 404:  # already gone is fine
             raise SupabaseError(f"DELETE user: {response.status_code}")
+        self._call("DELETE", "signup_checks", params={"user_id": f"eq.{user_id}"}, prefer="return=minimal")
+
+    # --- sign-up checks ---
+
+    def signup_checked(self, user_id: str) -> bool:
+        return bool(self._call("GET", "signup_checks", params={"select": "user_id", "user_id": f"eq.{user_id}"}).json())
+
+    def mark_signup_checked(self, user_id: str, at: datetime) -> None:
+        self._call("POST", "signup_checks", json={"user_id": user_id, "checked_at": _iso(at)},
+                   params={"on_conflict": "user_id"}, prefer="resolution=merge-duplicates,return=minimal")
