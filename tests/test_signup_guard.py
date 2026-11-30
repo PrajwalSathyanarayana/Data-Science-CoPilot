@@ -9,8 +9,8 @@ from backend.utils.signup_guard import (
     email_domain,
     is_disposable,
     network_id,
+    admit_account,
     record_signup,
-    verify_bot_check,
 )
 
 NOW = datetime(2026, 11, 29, 15, tzinfo=timezone.utc)
@@ -91,33 +91,18 @@ def test_old_network_records_are_cleared_when_a_signup_is_recorded():
     assert db.count_network_events(net, "signup", NOW - timedelta(days=60)) == 1  # only today's
 
 
-# ---------------------------------------------------------------------------
-# The bot check
-# ---------------------------------------------------------------------------
-
-def test_cloudflare_is_asked_with_the_token_and_address():
-    sent = {}
-
-    def post(url, fields):
-        sent.update(url=url, **fields)
-        return {"success": True}
-
-    assert verify_bot_check("token-1", "203.0.113.7", secret="s", post=post)
-    assert sent == {"url": "https://challenges.cloudflare.com/turnstile/v0/siteverify",
-                    "secret": "s", "response": "token-1", "remoteip": "203.0.113.7"}
+def test_a_sign_in_with_no_shared_email_is_checked_by_network_only():
+    db, net = FakeDatabase(), network_id("203.0.113.7", KEY)
+    assert check_signup(db, None, net, NOW).allowed
+    for _ in range(3):
+        record_signup(db, net, NOW)
+    assert check_signup(db, None, net, NOW).reason == "network_signups"
 
 
-def test_failed_missing_or_unreachable_checks_are_refused():
-    assert not verify_bot_check("t", None, secret="s", post=lambda url, fields: {"success": False})
-    assert not verify_bot_check(None, None, secret="s", post=lambda url, fields: {"success": True})
-
-    def down(url, fields):
-        raise OSError("timed out")
-
-    assert not verify_bot_check("t", None, secret="s", post=down)
-    assert not verify_bot_check("t", None, secret="s", post=lambda url, fields: "garbage")
-
-
-def test_without_a_secret_development_is_allowed_and_production_refused():
-    assert verify_bot_check(None, None, secret="", app_env="")
-    assert not verify_bot_check("t", None, secret="", app_env="production")
+def test_an_admitted_account_is_counted_and_recorded_once():
+    db, net = FakeDatabase(), network_id("203.0.113.7", KEY)
+    assert admit_account(db, "u-1", "priya@gmail.com", net, NOW).allowed
+    assert db.signup_checked("u-1") and db.count_network_events(net, "signup", NOW - timedelta(days=1)) == 1
+    refused = admit_account(db, "u-2", "x@mailinator.com", net, NOW)
+    assert refused.reason == "disposable_email" and not db.signup_checked("u-2")
+    assert db.count_network_events(net, "signup", NOW - timedelta(days=1)) == 1  # refused ones aren't counted

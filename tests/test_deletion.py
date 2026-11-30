@@ -280,7 +280,8 @@ def test_a_guests_analysis_expires_in_7_days_and_is_cleaned_up(tmp_path):
 def test_the_database_requests_for_expiry_and_sign_ins():
     expired = {**REPORT, "status": "done", "expires_at": "2026-12-08T15:00:00+00:00", "deleted_at": None}
     api = FakeDataApi((200, [expired], {}), (204, None, {"content-range": "*/1"}),
-                      (200, {"id": "g", "is_anonymous": True}, {}), (404, {}, {}), (200, {}, {}), (404, {}, {}))
+                      (200, {"id": "g", "is_anonymous": True}, {}), (404, {}, {}),
+                      (200, {}, {}), (204, None, {}), (404, {}, {}), (204, None, {}))
     db = database(api)
     assert [r.id for r in db.expired_reports(DEC_1)] == ["a" * 32]
     assert api.params(0) == {"select": "*", "deleted_at": "is.null", "expires_at": "lte.2026-12-01T15:00:00+00:00"}
@@ -292,6 +293,8 @@ def test_the_database_requests_for_expiry_and_sign_ins():
     db.delete_user("g")
     db.delete_user("gone")  # already deleted is fine
     assert api.requests[4].method == "DELETE" and api.requests[4].headers["apikey"] == "sb_secret_test"
+    # The sign-up check record goes with the sign-in
+    assert str(api.requests[5].url).startswith(f"{URL}/rest/v1/signup_checks?") and api.params(5) == {"user_id": "eq.g"}
 
 
 def test_a_users_reports_leave_out_deleted_ones():

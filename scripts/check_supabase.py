@@ -1,8 +1,10 @@
-"""Checks the connection to the real Supabase project in .env: sign-in tokens, tables, file storage, access rules.
+"""Checks the connection to the real Supabase project in .env: sign-in tokens, tables, file storage, access rules,
+and deleting.
 
 Free (Supabase's free tier; no AI calls). It signs in once as a guest, works with one test report (its row and
-small stand-in files), one network record, checks what that guest can and can't see, then deletes everything it
-made, including the guest.
+small stand-in files), one network record, checks what that guest can and can't see, deletes the report and the
+guest the way the site does, then removes everything it made.
+Needs all the migrations (supabase/migrations) run in the SQL editor.
 No key is printed.
 
 Run from the project root:
@@ -20,7 +22,9 @@ import jwt
 
 from backend.config import SUPABASE_PUBLISHABLE_KEY, SUPABASE_SECRET_KEY, SUPABASE_URL
 from backend.db import ReportRecord
+from backend.utils.accounts import Identity
 from backend.utils.accounts_setup import accounts_from_config, files_from_config
+from backend.utils.deletion import delete_report
 from backend.utils.report_store import ReportStore, new_report_id, utc_now
 from scripts.smoke.common import SmokeRunner
 
@@ -57,7 +61,8 @@ def main() -> None:
         runner.section("Tables (as the server)")
         settings = db.get_settings()
         runner.check("budget and warning level", (15.0, 12.0), (settings.monthly_budget_usd, settings.warning_at_usd))
-        db.add_report(ReportRecord(id=report_id, owner_id=guest_id, dataset_name="check.csv", status="queued", created_at=now))
+        db.add_report(ReportRecord(id=report_id, owner_id=guest_id, dataset_name="check.csv", status="queued",
+                                   created_at=now, expires_at=now + timedelta(days=7)))
         db.update_report(report_id, status="done", cost_usd=0.01, finished_at=now)
         runner.check("report saved and updated", ("done", 0.01), (db.get_report(report_id).status, db.get_report(report_id).cost_usd))
         runner.check("counted for its owner", 1, db.count_reports(guest_id, now - timedelta(minutes=5)))
@@ -65,6 +70,8 @@ def main() -> None:
         runner.check("in this month's spend", True, db.spend_since(now - timedelta(minutes=5)) >= 0.01)
         db.add_network_event(network, "guest_report")
         runner.check("network record counted", 1, db.count_network_events(network, "guest_report", now - timedelta(minutes=5)))
+        db.mark_signup_checked(guest_id, now)
+        runner.check("sign-up check recorded", True, db.signup_checked(guest_id))
 
         runner.section("File storage (as the server)")
         store = ReportStore(tempfile.mkdtemp())
@@ -89,6 +96,9 @@ def main() -> None:
         runner.check("sees their own report", [report_id], [row["id"] for row in own.json()])
         runner.check("can't see the budget", [], http.get(f"{rest}/site_settings", params={"select": "*"}, headers=guest).json())
         runner.check("can't see network records", [], http.get(f"{rest}/network_events", params={"select": "id"}, headers=guest).json())
+        runner.check("can't see sign-up checks", [], http.get(f"{rest}/signup_checks", params={"select": "user_id"}, headers=guest).json())
+        listed = http.post(f"{rest}/rpc/stale_guests", json={"older_than": now.isoformat()}, headers=guest)
+        runner.check("can't list guest sign-ins", False, listed.status_code == 200)
         forged = http.post(f"{rest}/reports", headers=guest, json={"id": new_report_id(), "owner_id": guest_id,
                                                                      "dataset_name": "x.csv", "status": "done"})
         runner.check("can't add a report", True, forged.status_code in (401, 403))
@@ -102,6 +112,25 @@ def main() -> None:
             runner.check(label, False, http.get(f"{storage}/authenticated/reports/{path}", headers=guest).status_code == 200)
         signed = http.post(f"{storage}/sign/reports/internal/{report_id}/analysis.json", json={"expiresIn": 60}, headers=guest)
         runner.check("can't make a link to the full results", False, signed.status_code == 200)
+
+        runner.section("Deleting (as the server)")
+        runner.check("the guest's sign-in is a guest", True, db.user_is_guest(guest_id))
+        runner.check("an expiring report is due for the clean-up", True,
+                     report_id in [r.id for r in db.expired_reports(now + timedelta(days=8))])
+        delete_report(accounts, files, Identity(guest_id, True), report_id)
+        row = db.get_report(report_id)
+        runner.check("report deleted, usage record kept", (None, 0.01, True), (row.dataset_name, row.cost_usd, row.deleted_at is not None))
+        runner.check("its files are gone", (None, None), (files.public_report(report_id), files.analysis(report_id)))
+        runner.check("the guest no longer sees it", [], http.get(f"{rest}/reports", params={"select": "id"}, headers=guest).json())
+        runner.check("still counted for the limits", 1, db.count_reports(guest_id, now - timedelta(minutes=5)))
+        runner.check("with no report left, an old guest is found by the clean-up", True,
+                     guest_id in db.stale_guests(now + timedelta(days=8)))
+        runner.check("but not before 7 days", False, guest_id in db.stale_guests(now - timedelta(days=1)))
+        db.delete_user(guest_id)
+        runner.check("guest sign-in deleted, with its sign-up check", (None, False),
+                     (db.user_is_guest(guest_id), db.signup_checked(guest_id)))
+        runner.check("usage record outlives the sign-in, with no owner", (True, None),
+                     (db.get_report(report_id) is not None, db.get_report(report_id).owner_id))
     finally:
         # Clean up everything this check made: the files, the network record, the report, and the guest
         http.request("DELETE", f"{url}/storage/v1/object/reports", headers=server, json={"prefixes": [
@@ -109,8 +138,10 @@ def main() -> None:
         http.delete(f"{url}/rest/v1/network_events", params={"network": f"eq.{network}"}, headers=server)
         http.delete(f"{url}/rest/v1/reports", params={"id": f"eq.{report_id}"}, headers=server)
         if guest_id:
+            http.delete(f"{url}/rest/v1/signup_checks", params={"user_id": f"eq.{guest_id}"}, headers=server)
+        if guest_id:
             gone = http.delete(f"{url}/auth/v1/admin/users/{guest_id}", headers=server)
-            print(f"\n  cleaned up (guest removed: {'yes' if gone.status_code in (200, 204) else gone.status_code})")
+            print(f"\n  cleaned up (guest removed: {'yes' if gone.status_code in (200, 204, 404) else gone.status_code})")
     runner.finish()
 
 
