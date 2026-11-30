@@ -186,8 +186,13 @@ def test_a_signed_in_user_and_a_guest():
     assert checker().identify(token(sub="anon-1", is_anonymous=True)) == Identity("anon-1", True)
 
 
+def test_a_new_token_is_accepted_when_our_clock_is_a_little_behind():
+    issued = int(time.time()) + 3  # Supabase's clock is 3 seconds ahead of ours
+    assert checker().identify(token(iat=issued, nbf=issued)) == Identity("user-1", False)
+
+
 @pytest.mark.parametrize("bad", [
-    token(exp=int(time.time()) - 60),            # expired
+    token(exp=int(time.time()) - 600),           # expired (well past the clock allowance)
     token(aud="somewhere-else"),                 # for another service
     token(iss="https://other.supabase.co/auth/v1"),  # from another project
     token(role="service_role"),                  # the server's own role, never a person

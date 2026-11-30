@@ -17,6 +17,9 @@ logger = logging.getLogger(__name__)
 TIMEOUT_SECONDS = 10.0
 SIGNED_IN_ROLE = "authenticated"  # every signed-in user and guest; the server's own key has another role
 KEY_ALGORITHMS = ["ES256", "RS256"]
+# Allowed difference between our clock and Supabase's: a token made a moment ago can look a few seconds
+# "from the future" to a server whose clock is slightly behind, and must still be accepted
+CLOCK_LEEWAY_SECONDS = 60
 
 
 class SupabaseAuthenticator:
@@ -43,7 +46,7 @@ class SupabaseAuthenticator:
         try:
             key = self._keys.get_signing_key_from_jwt(token)
             claims = jwt.decode(token, key.key, algorithms=KEY_ALGORITHMS, audience=SIGNED_IN_ROLE,
-                                issuer=self._auth, options={"require": ["exp", "sub", "aud", "iss"]})
+                                issuer=self._auth, leeway=CLOCK_LEEWAY_SECONDS, options={"require": ["exp", "sub", "aud", "iss"]})
         except jwt.PyJWTError:
             return None
         if claims.get("role") != SIGNED_IN_ROLE:
