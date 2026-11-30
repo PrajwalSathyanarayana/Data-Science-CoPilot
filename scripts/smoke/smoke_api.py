@@ -83,7 +83,7 @@ def main() -> None:
         runner_out.check("the website gets no internals", (False, False),
                          ("llm_calls" in json.dumps(status["result"]), "tool_results" in status["result"]))
         runner_out.check("files offered (analysis.json stays on the server)", ["notebook.ipynb", "report.pdf"], sorted(status["downloads"]))
-        runner_out.check("files saved", ["analysis.json", "job.json", "notebook.ipynb", "report.pdf", "upload.parquet"],
+        runner_out.check("files saved", ["analysis.json", "job.json", "notebook.ipynb", "report.json", "report.pdf", "upload.parquet"],
                          sorted(os.listdir(store.folder(report_id))))
         runner_out.check("signed download works", 200, client.get(status["downloads"]["notebook.ipynb"]).status_code)
 

@@ -241,7 +241,7 @@ def test_saved_files_include_the_cleaned_upload(store):
     with client:
         report_id = upload(client).json()["report_id"]
         finished_status(client, runner, report_id)
-    assert sorted(os.listdir(store.folder(report_id))) == ["analysis.json", "job.json", "notebook.ipynb", "report.pdf", "upload.parquet"]
+    assert sorted(os.listdir(store.folder(report_id))) == ["analysis.json", "job.json", "notebook.ipynb", "report.json", "report.pdf", "upload.parquet"]
     assert len(pd.read_parquet(os.path.join(store.folder(report_id), "upload.parquet"))) == len(load_file(WEATHER, "w.csv").df)
 
 
@@ -542,7 +542,7 @@ def test_expired_link_says_so(finished_report):
     assert response.status_code == 410 and "expired" in response.json()["detail"]
 
 
-@pytest.mark.parametrize("filename", ["analysis.json", "job.json", "upload.parquet", ".env"])
+@pytest.mark.parametrize("filename", ["analysis.json", "report.json", "job.json", "upload.parquet", ".env"])
 def test_signed_links_to_files_not_on_the_list_get_404(finished_report, filename):
     client, report_id, _ = finished_report
     assert client.get(signed_link(report_id, filename)).status_code == 404

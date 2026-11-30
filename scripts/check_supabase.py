@@ -1,14 +1,18 @@
-"""Checks the connection to the real Supabase project in .env: sign-in tokens, the tables, and the access rules.
+"""Checks the connection to the real Supabase project in .env: sign-in tokens, tables, file storage, access rules.
 
-Free (Supabase's free tier; no AI calls). It signs in once as a guest, works with one test report and one network
-record, checks what that guest can and can't see, then deletes everything it made, including the guest.
+Free (Supabase's free tier; no AI calls). It signs in once as a guest, works with one test report (its row and
+small stand-in files), one network record, checks what that guest can and can't see, then deletes everything it
+made, including the guest.
 No key is printed.
 
 Run from the project root:
     python -m scripts.check_supabase
 """
 import hashlib
+import json
+import os
 import sys
+import tempfile
 from datetime import timedelta
 
 import httpx2 as httpx
@@ -16,8 +20,8 @@ import jwt
 
 from backend.config import SUPABASE_PUBLISHABLE_KEY, SUPABASE_SECRET_KEY, SUPABASE_URL
 from backend.db import ReportRecord
-from backend.utils.accounts_setup import accounts_from_config
-from backend.utils.report_store import new_report_id, utc_now
+from backend.utils.accounts_setup import accounts_from_config, files_from_config
+from backend.utils.report_store import ReportStore, new_report_id, utc_now
 from scripts.smoke.common import SmokeRunner
 
 
@@ -62,6 +66,22 @@ def main() -> None:
         db.add_network_event(network, "guest_report")
         runner.check("network record counted", 1, db.count_network_events(network, "guest_report", now - timedelta(minutes=5)))
 
+        runner.section("File storage (as the server)")
+        store = ReportStore(tempfile.mkdtemp())
+        files = files_from_config(store=store)
+        os.makedirs(store.folder(report_id))
+        for name in ("report.json", "report.pdf", "notebook.ipynb", "analysis.json"):
+            with open(os.path.join(store.folder(report_id), name), "w", encoding="utf-8") as handle:
+                json.dump({"check": name}, handle)
+        files.publish(report_id)
+        runner.check("page read back", {"check": "report.json"}, files.public_report(report_id))
+        runner.check("full results read back", {"check": "analysis.json"}, files.analysis(report_id))
+        links = files.download_links(report_id)
+        runner.check("links only for the downloads", ["notebook.ipynb", "report.pdf"], sorted(links))
+        fetched = http.get(links.get("report.pdf", url))
+        runner.check("a download link works without signing in", (200, {"check": "report.pdf"}),
+                     (fetched.status_code, fetched.json() if fetched.status_code == 200 else None))
+
         runner.section("Access rules (as the guest)")
         guest = {"apikey": SUPABASE_PUBLISHABLE_KEY, "Authorization": f"Bearer {token}"}
         rest = f"{url}/rest/v1"
@@ -76,8 +96,16 @@ def main() -> None:
                             headers={**guest, "Prefer": "return=representation"})
         runner.check("can't refund their own report", (False, []),
                      (db.get_report(report_id).refunded, edited.json() if edited.status_code < 400 else []))
+        storage = f"{url}/storage/v1/object"
+        for label, path in (("can't open their PDF without a link", f"{report_id}/report.pdf"),
+                            ("can't open the full results", f"internal/{report_id}/analysis.json")):
+            runner.check(label, False, http.get(f"{storage}/authenticated/reports/{path}", headers=guest).status_code == 200)
+        signed = http.post(f"{storage}/sign/reports/internal/{report_id}/analysis.json", json={"expiresIn": 60}, headers=guest)
+        runner.check("can't make a link to the full results", False, signed.status_code == 200)
     finally:
-        # Clean up everything this check made: the network record, the report, and the guest
+        # Clean up everything this check made: the files, the network record, the report, and the guest
+        http.request("DELETE", f"{url}/storage/v1/object/reports", headers=server, json={"prefixes": [
+            f"{report_id}/{name}" for name in ("report.json", "report.pdf", "notebook.ipynb")] + [f"internal/{report_id}/analysis.json"]})
         http.delete(f"{url}/rest/v1/network_events", params={"network": f"eq.{network}"}, headers=server)
         http.delete(f"{url}/rest/v1/reports", params={"id": f"eq.{report_id}"}, headers=server)
         if guest_id:
