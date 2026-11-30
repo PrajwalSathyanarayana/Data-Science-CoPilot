@@ -26,13 +26,18 @@ class AccountsDatabase(Protocol):
     def get_report(self, report_id: str) -> Optional[ReportRecord]:
         """The server's view: any report."""
     def report_for_user(self, report_id: str, user_id: Optional[str]) -> Optional[ReportRecord]:
-        """A user's view: their own reports and the examples only (as row level security allows)."""
+        """A user's view: their own reports and the examples only (as row level security allows), never deleted ones."""
     def reports_of(self, user_id: str) -> List[ReportRecord]:
-        """A user's reports, newest first."""
+        """A user's reports that haven't been deleted, newest first."""
     def unfinished_reports(self) -> List[ReportRecord]:
         """Reports still queued or running: at startup, the ones the last shutdown cut off."""
+    def expired_reports(self, now: datetime) -> List[ReportRecord]:
+        """Guest reports past their expiry time and not yet deleted."""
+    def keep_reports(self, user_id: str) -> int:
+        """Remove the expiry from the user's reports (the guest signed up). Returns how many had one."""
     def count_reports(self, user_id: str, since: datetime) -> int:
-        """Reports the user started since `since` that count against their limits (refunded ones don't)."""
+        """Reports the user started since `since` that count against their limits (refunded ones don't; deleted
+        ones still do)."""
     def count_refunds(self, user_id: str, since: datetime) -> int:
         """The user's refunded reports since `since` (refunds are capped per day)."""
     def spend_since(self, since: datetime) -> float:
@@ -46,6 +51,13 @@ class AccountsDatabase(Protocol):
     def add_network_event(self, network: str, kind: NetworkEventKind, at: Optional[datetime] = None) -> None: ...
     def count_network_events(self, network: str, kind: NetworkEventKind, since: datetime) -> int: ...
     def delete_network_events_before(self, cutoff: datetime) -> int: ...
+
+    # --- sign-ins (Supabase Auth, through its admin API with the same secret key) ---
+    def user_is_guest(self, user_id: str) -> Optional[bool]:
+        """True for a guest's anonymous sign-in, False for an account, None if there is no such sign-in."""
+    def delete_user(self, user_id: str) -> None:
+        """Delete the sign-in and, with it, the profile. Their reports must already be deleted: the rows stay,
+        with no owner, as usage records."""
 
 
 class UsernameTaken(Exception):

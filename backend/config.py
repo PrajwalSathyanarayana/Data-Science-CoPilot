@@ -194,6 +194,9 @@ REFUNDS_PER_USER_PER_DAY = 3 # reports that failed because of us don't count, up
 OWNER_EMAIL = os.getenv("OWNER_EMAIL", default="") # gets the "budget nearly used" email; empty = log a warning only
 SIGNUPS_PER_NETWORK_PER_DAY = 3 # new accounts from one network (scrambled IP) in a day
 NETWORK_EVENTS_KEEP_DAYS = 31 # scrambled network records are deleted after this
+GUEST_REPORT_KEEP_DAYS = 7 # a guest's report is deleted this long after it was made, unless they sign up first
+CLEANUP_EVERY_SECONDS = 3600 # how often the server deletes expired guest reports, old network records and previews
+CLEANUP_FIRST_RUN_SECONDS = 60 # the first clean-up after the server starts
 # Cloudflare Turnstile (the bot check). Empty = not set up: allowed in development, refused when APP_ENV is production
 TURNSTILE_SECRET_KEY = os.getenv("TURNSTILE_SECRET_KEY", default="")
 # Supabase (accounts, database). All three set = accounts on; none set = open mode (development only).

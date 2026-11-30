@@ -14,6 +14,7 @@ server's secret key reads it), and download links are made only for the names on
 """
 import json
 import os
+import shutil
 from typing import Any, Dict, Optional, Protocol
 
 import httpx2 as httpx
@@ -43,6 +44,8 @@ class ReportFiles(Protocol):
         """{file name: link that works for an hour} for the downloads that exist."""
     def analysis(self, report_id: str) -> Optional[Dict[str, Any]]:
         """The full results, for the developer. Never sent to the website."""
+    def delete(self, report_id: str) -> None:
+        """Delete every file of the report. Files already gone are fine; raises if any can't be deleted."""
 
 
 def write_public_report(store: ReportStore, report_id: str, run: AnalysisRun) -> None:
@@ -76,6 +79,13 @@ class LocalFiles:
 
     def analysis(self, report_id: str) -> Optional[Dict[str, Any]]:
         return self.store.load_analysis(report_id) if is_report_id(report_id) else None
+
+    def delete(self, report_id: str) -> None:
+        if not is_report_id(report_id):
+            raise ValueError("not a report ID")
+        folder = self.store.folder(report_id)
+        if os.path.isdir(folder):
+            shutil.rmtree(folder)
 
 
 class StorageError(Exception):
@@ -128,6 +138,12 @@ class SupabaseFiles:
 
     def analysis(self, report_id: str) -> Optional[Dict[str, Any]]:
         return self._read_json(report_id, ANALYSIS_FILE)
+
+    def delete(self, report_id: str) -> None:
+        paths = [self.path(report_id, name) for name in CONTENT_TYPES]
+        response = self._http.request("DELETE", f"{self._base}/object/{BUCKET}", json={"prefixes": paths})
+        if response.status_code >= 400:
+            raise StorageError(f"deleting files: {response.status_code}")
 
     def download_links(self, report_id: str) -> Dict[str, str]:
         links: Dict[str, str] = {}

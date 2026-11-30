@@ -3,6 +3,7 @@
 The secret key skips row level security, so this class is the only place the server writes reports, costs,
 settings and network records. It behaves exactly like `FakeDatabase` (the same tests run against both), and its
 `report_for_user` applies the same read rule as the row level security for the user's own view.
+Sign-ins (to ask whether one is a guest, or delete one) go through Supabase Auth's admin API with the same key.
 """
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
@@ -43,6 +44,7 @@ class SupabaseDatabase:
         self._http = client or httpx.Client(timeout=TIMEOUT_SECONDS)
         self._http.headers.update(headers)
         self._rest = f"{url.rstrip('/')}/rest/v1"
+        self._admin = f"{url.rstrip('/')}/auth/v1/admin/users"
 
     # --- the Data API ---
 
@@ -119,14 +121,25 @@ class SupabaseDatabase:
         report = self.get_report(report_id)
         if report is None:
             return None
+        if report.deleted_at is not None:
+            return None
         return report if report.is_example or (user_id is not None and report.owner_id == user_id) else None
 
     def reports_of(self, user_id: str) -> List[ReportRecord]:
-        rows = self._rows("reports", owner_id=f"eq.{user_id}", order="created_at.desc")
+        rows = self._rows("reports", owner_id=f"eq.{user_id}", deleted_at="is.null", order="created_at.desc")
         return [ReportRecord.model_validate(row) for row in rows]
 
     def unfinished_reports(self) -> List[ReportRecord]:
         return [ReportRecord.model_validate(row) for row in self._rows("reports", status="in.(queued,running)")]
+
+    def expired_reports(self, now: datetime) -> List[ReportRecord]:
+        rows = self._rows("reports", deleted_at="is.null", expires_at=f"lte.{_iso(now)}")
+        return [ReportRecord.model_validate(row) for row in rows]
+
+    def keep_reports(self, user_id: str) -> int:
+        response = self._call("PATCH", "reports", params={"owner_id": f"eq.{user_id}", "expires_at": "not.is.null"},
+                              json={"expires_at": None}, prefer="return=minimal,count=exact")
+        return _count(response)
 
     def count_reports(self, user_id: str, since: datetime) -> int:
         return self._counted("reports", owner_id=f"eq.{user_id}", created_at=f"gte.{_iso(since)}",
@@ -171,3 +184,18 @@ class SupabaseDatabase:
         response = self._call("DELETE", "network_events", params={"created_at": f"lt.{_iso(cutoff)}"},
                               prefer="return=minimal,count=exact")
         return _count(response)
+
+    # --- sign-ins ---
+
+    def user_is_guest(self, user_id: str) -> Optional[bool]:
+        response = self._http.get(f"{self._admin}/{user_id}")
+        if response.status_code == 404:
+            return None
+        if response.status_code >= 400:
+            raise SupabaseError(f"GET user: {response.status_code}")
+        return bool(response.json().get("is_anonymous", False))
+
+    def delete_user(self, user_id: str) -> None:
+        response = self._http.delete(f"{self._admin}/{user_id}")
+        if response.status_code >= 400 and response.status_code != 404:  # already gone is fine
+            raise SupabaseError(f"DELETE user: {response.status_code}")

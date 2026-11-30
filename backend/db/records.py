@@ -20,10 +20,13 @@ class Profile(BaseModel):
 
 
 class ReportRecord(BaseModel):
+    """One analysis. Deleting a report removes its files and its file name and error, but keeps this row as a bare
+    usage record (when, whether it finished, its cost), so the monthly spend and the limits stay right."""
+
     id: str = Field(pattern=r"^[0-9a-f]{32}$")
-    owner_id: Optional[str] = None  # None only for example reports
+    owner_id: Optional[str] = None  # None for example reports, and once the owner's account is deleted
     is_example: bool = False
-    dataset_name: str = Field(min_length=1, max_length=200)
+    dataset_name: Optional[str] = Field(default=None, min_length=1, max_length=200)  # None once deleted
     status: ReportStatus
     step: str = ""
     error: Optional[str] = None
@@ -32,12 +35,20 @@ class ReportRecord(BaseModel):
     cost_usd: float = Field(default=0.0, ge=0)
     created_at: datetime
     finished_at: Optional[datetime] = None
+    expires_at: Optional[datetime] = None  # a guest's report: deleted at this time unless they sign up first
+    deleted_at: Optional[datetime] = None
 
     @model_validator(mode="after")
-    def _owner_unless_example(self) -> "ReportRecord":
-        # The same rule as the table's check: every report belongs to someone, except our example reports
-        if not self.is_example and self.owner_id is None:
-            raise ValueError("a report needs an owner unless it is an example report")
+    def _owner_and_name(self) -> "ReportRecord":
+        # The same rules as the table's checks: a live report belongs to someone (except our example reports)
+        # and has its file name; a deleted one keeps nothing about the file
+        if self.deleted_at is None:
+            if not self.is_example and self.owner_id is None:
+                raise ValueError("a report needs an owner unless it is an example report")
+            if self.dataset_name is None:
+                raise ValueError("a report needs its file name until it is deleted")
+        elif self.dataset_name is not None or self.error is not None:
+            raise ValueError("a deleted report keeps no file name or error")
         return self
 
 

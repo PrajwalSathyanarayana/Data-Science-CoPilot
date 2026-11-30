@@ -2,6 +2,7 @@
 
 It follows the SQL's rules: usernames unique ignoring capitals, a user sees only their own reports plus the
 examples, refunded reports don't count against limits but their cost still counts towards the monthly spend.
+Deleted reports stay as usage records: hidden from their owner, still counted. Sign-ins are added with `add_user`.
 """
 import threading
 from datetime import datetime, timezone
@@ -22,6 +23,30 @@ class FakeDatabase:
         self._reports: Dict[str, ReportRecord] = {}
         self._settings = SiteSettings()
         self._network: List[tuple] = []  # (network, kind, at)
+        self._users: Dict[str, bool] = {}  # sign-in id -> is a guest
+
+    # --- sign-ins ---
+
+    def add_user(self, user_id: str, is_guest: bool) -> None:
+        """For tests: a sign-in, as Supabase Auth would have it."""
+        with self._lock:
+            self._users[user_id] = is_guest
+
+    def user_is_guest(self, user_id: str) -> Optional[bool]:
+        with self._lock:
+            return self._users.get(user_id)
+
+    def delete_user(self, user_id: str) -> None:
+        with self._lock:
+            live = [r for r in self._reports.values() if r.owner_id == user_id and r.deleted_at is None]
+            if live:
+                # The table's check would refuse to leave a live report without an owner
+                raise ValueError("delete the user's reports before the user")
+            self._users.pop(user_id, None)
+            self._profiles.pop(user_id, None)
+            for report_id, report in list(self._reports.items()):
+                if report.owner_id == user_id:
+                    self._reports[report_id] = report.model_copy(update={"owner_id": None})
 
     # --- profiles ---
 
@@ -65,16 +90,30 @@ class FakeDatabase:
         report = self.get_report(report_id)
         if report is None:
             return None
+        if report.deleted_at is not None:
+            return None
         return report if report.is_example or (user_id is not None and report.owner_id == user_id) else None
 
     def reports_of(self, user_id: str) -> List[ReportRecord]:
         with self._lock:
-            mine = [r for r in self._reports.values() if r.owner_id == user_id]
+            mine = [r for r in self._reports.values() if r.owner_id == user_id and r.deleted_at is None]
         return sorted(mine, key=lambda r: r.created_at, reverse=True)
 
     def unfinished_reports(self) -> List[ReportRecord]:
         with self._lock:
             return [r for r in self._reports.values() if r.status in ("queued", "running")]
+
+    def expired_reports(self, now: datetime) -> List[ReportRecord]:
+        with self._lock:
+            return [r for r in self._reports.values()
+                    if r.deleted_at is None and r.expires_at is not None and r.expires_at <= now]
+
+    def keep_reports(self, user_id: str) -> int:
+        with self._lock:
+            kept = [i for i, r in self._reports.items() if r.owner_id == user_id and r.expires_at is not None]
+            for report_id in kept:
+                self._reports[report_id] = self._reports[report_id].model_copy(update={"expires_at": None})
+            return len(kept)
 
     def count_reports(self, user_id: str, since: datetime) -> int:
         with self._lock:
