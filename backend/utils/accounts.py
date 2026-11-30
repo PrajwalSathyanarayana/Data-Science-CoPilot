@@ -5,15 +5,20 @@ guest's anonymous sign-in. The token is checked by an `Authenticator` (Supabase'
 tests). Before an analysis starts, the caller's limits and the site's budget are checked; when it ends, its real
 cost and outcome are recorded, with a refund if the failure was ours.
 
+A guest's report expires GUEST_REPORT_KEEP_DAYS after it was made. Signing up turns the guest's sign-in into an
+account with the same ID; the first request the server sees from it as an account removes the expiry.
+
 When no account system is configured (local development and the existing tests), the app runs in open mode: no
 sign-in and no limits. The app refuses to start that way in production.
 """
+import logging
 from dataclasses import dataclass, field
-from datetime import datetime
-from typing import Any, Callable, Dict, Optional, Protocol
+from datetime import datetime, timedelta
+from typing import Any, Callable, Dict, List, Optional, Protocol, Set
 
 from fastapi import HTTPException, Request
 
+from ..config import GUEST_REPORT_KEEP_DAYS
 from ..db import AccountsDatabase, FailureKind, ReportRecord
 from ..models import AnalysisRun
 from .metrics_log import llm_totals
@@ -21,6 +26,8 @@ from .notifier import LogNotifier, Notifier
 from .report_store import utc_now
 from .signup_guard import network_id
 from .usage_limits import Caller, check_can_start, next_reset, record_outcome, record_start
+
+logger = logging.getLogger(__name__)
 
 SIGN_IN_NEEDED = "Please sign in, or continue as a guest, to analyse a file."
 # Fallback reasons that mean the AI couldn't be reached: the report finished, but with less in it, so it's refunded
@@ -77,6 +84,8 @@ class Accounts:
     auth: Authenticator
     notifier: Notifier = field(default_factory=LogNotifier)
     now: Callable[[], datetime] = utc_now
+    # Accounts whose reports this server has already made permanent, so it's done once, not on every request
+    _kept: Set[str] = field(default_factory=set, repr=False)
 
     def identify(self, request: Request) -> Identity:
         """The signed-in user or guest making this request. 401 without a valid token."""
@@ -85,7 +94,34 @@ class Accounts:
         identity = self.auth.identify(token) if token else None
         if identity is None:
             raise HTTPException(status_code=401, detail=SIGN_IN_NEEDED)
+        if not identity.is_guest and identity.user_id not in self._kept:
+            self._keep_reports(identity.user_id)
         return identity
+
+    def _keep_reports(self, user_id: str) -> None:
+        # A guest who signed up keeps the reports they made as a guest
+        try:
+            self.db.keep_reports(user_id)
+        except Exception:  # noqa: BLE001 - tried again on their next request; the clean-up checks too
+            logger.exception("Couldn't remove the expiry from a new account's reports")
+            return
+        self._kept.add(user_id)
+
+    def forget(self, user_id: str) -> None:
+        """After an account is deleted."""
+        self._kept.discard(user_id)
+
+    def visible_report(self, identity: Identity, report_id: str) -> Optional[ReportRecord]:
+        """The report if this caller may see it now: their own (or an example), not deleted, not expired."""
+        report = self.db.report_for_user(report_id, identity.user_id)
+        return report if report is not None and not self._expired(report) else None
+
+    def reports_for(self, identity: Identity) -> List[ReportRecord]:
+        return [report for report in self.db.reports_of(identity.user_id) if not self._expired(report)]
+
+    def _expired(self, report: ReportRecord) -> bool:
+        # Gone the moment its time is up, even before the clean-up deletes its files
+        return report.expires_at is not None and report.expires_at <= self.now()
 
     def caller(self, request: Request, identity: Identity) -> Caller:
         ip = client_ip(request)
@@ -114,8 +150,9 @@ class Accounts:
 
     def report_started(self, caller: Caller, report_id: str, dataset_name: str) -> None:
         now = self.now()
+        expires = now + timedelta(days=GUEST_REPORT_KEEP_DAYS) if caller.is_guest else None
         self.db.add_report(ReportRecord(id=report_id, owner_id=caller.user_id, dataset_name=dataset_name,
-                                        status="queued", created_at=now))
+                                        status="queued", created_at=now, expires_at=expires))
         record_start(self.db, caller, now)
 
     def report_finished(

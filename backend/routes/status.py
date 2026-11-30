@@ -4,6 +4,7 @@ The result is the public report: what the report page shows. The full results (m
 original wording, fact IDs, retries) stay on the server.
 
 With accounts on, progress comes from the database and the files from storage, so a report survives restarts.
+A guest's report carries "expires_at" (the page counts down to it); after that time, or once deleted, it's a 404.
 """
 from typing import Any, Dict
 
@@ -14,7 +15,7 @@ from ..utils.report_store import is_report_id
 router = APIRouter()
 
 NOT_FOUND = "No report with this ID."
-STATUS_FIELDS = ("status", "step", "dataset_name", "created_at", "finished_at", "error")
+STATUS_FIELDS = ("status", "step", "dataset_name", "created_at", "finished_at", "error", "expires_at")
 
 
 @router.get("/status/{report_id}")
@@ -24,7 +25,7 @@ def report_status(report_id: str, request: Request) -> Dict[str, Any]:
     accounts = request.app.state.accounts
     if accounts is not None:
         identity = accounts.identify(request)
-        record = accounts.db.report_for_user(report_id, identity.user_id)
+        record = accounts.visible_report(identity, report_id)
         if record is None:
             # Someone else's report gets the same answer as one that doesn't exist, so IDs can't be probed
             raise HTTPException(status_code=404, detail=NOT_FOUND)

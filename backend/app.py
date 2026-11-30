@@ -5,10 +5,18 @@ from typing import AsyncIterator, Optional
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from .config import ALLOWED_ORIGINS, APP_ENV, MAX_FILE_SIZE, UPLOAD_FORM_ALLOWANCE_BYTES
+from .config import (
+    ALLOWED_ORIGINS,
+    APP_ENV,
+    CLEANUP_EVERY_SECONDS,
+    CLEANUP_FIRST_RUN_SECONDS,
+    MAX_FILE_SIZE,
+    UPLOAD_FORM_ALLOWANCE_BYTES,
+)
 from .routes import account, analyze, download, health, preview, status
 from .utils.accounts import Accounts
 from .utils.accounts_setup import accounts_from_config, files_from_config
+from .utils.deletion import CleanupSchedule
 from .utils.job_runner import JobRunner
 from .utils.report_files import LocalFiles, ReportFiles
 from .utils.report_store import INTERRUPTED_MESSAGE, ReportStore
@@ -22,12 +30,14 @@ def create_app(
     accounts: Optional[Accounts] = None,
     files: Optional[ReportFiles] = None,
     app_env: str = APP_ENV,
+    cleanup_every_seconds: Optional[float] = CLEANUP_EVERY_SECONDS,
 ) -> FastAPI:
     """Build the app. Tests pass their own store (a temporary folder) and runner (a fake Claude client).
 
     `accounts` turns on sign-in, report limits and the budget. Without it the app runs in open mode, which is only
     allowed outside production. `files` is where finished reports are kept: Supabase Storage in production,
-    the local reports folder otherwise.
+    the local reports folder otherwise. With accounts on, a clean-up runs every `cleanup_every_seconds`
+    (None turns it off, for tests that run it themselves).
     """
     if accounts is None and app_env.lower() == "production":
         raise RuntimeError("Accounts must be configured in production: the site can't run without sign-in and limits")
@@ -43,7 +53,14 @@ def create_app(
         if accounts is not None:
             accounts.mark_interrupted(INTERRUPTED_MESSAGE)
         app.state.runner = runner or JobRunner(app.state.store, accounts=accounts, files=app.state.files)
+        cleanup = None
+        if accounts is not None and cleanup_every_seconds is not None:
+            cleanup = CleanupSchedule(accounts, app.state.files, app.state.store,
+                                      every=cleanup_every_seconds, first_run=CLEANUP_FIRST_RUN_SECONDS)
+            cleanup.start()
         yield
+        if cleanup is not None:
+            cleanup.stop()
         app.state.runner.shutdown()
 
     app = FastAPI(title="Strata", lifespan=lifespan)
