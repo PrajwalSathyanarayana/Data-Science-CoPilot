@@ -93,6 +93,7 @@ We use the following providers to run Strata. Each receives only what it needs t
 |---|---|
 | A file while you choose settings | Up to 1 hour |
 | Guest reports and their files | 7 days, unless you create an account during that time (the report page shows the time left) |
+| A guest visit with no report | 7 days |
 | Your account, reports and files | Until you delete the report or your account |
 | Scrambled network information | 31 days |
 | Usage and cost records (no file contents or file names) | 24 months, including after a report or account is deleted |
