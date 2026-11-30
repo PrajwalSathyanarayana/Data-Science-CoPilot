@@ -49,6 +49,9 @@ class FakeStorage:
             if name not in self.objects:
                 return httpx.Response(400, json={"error": "not_found"})
             return httpx.Response(200, content=self.objects[name])
+        if request.method == "DELETE" and path == "reports":
+            gone = [name for name in json.loads(request.content)["prefixes"] if self.objects.pop(name, None) is not None]
+            return httpx.Response(200, json=[{"name": name} for name in gone])
         return httpx.Response(404, json={})
 
 
