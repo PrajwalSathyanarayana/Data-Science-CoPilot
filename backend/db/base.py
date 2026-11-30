@@ -29,6 +29,8 @@ class AccountsDatabase(Protocol):
         """A user's view: their own reports and the examples only (as row level security allows)."""
     def reports_of(self, user_id: str) -> List[ReportRecord]:
         """A user's reports, newest first."""
+    def unfinished_reports(self) -> List[ReportRecord]:
+        """Reports still queued or running: at startup, the ones the last shutdown cut off."""
     def count_reports(self, user_id: str, since: datetime) -> int:
         """Reports the user started since `since` that count against their limits (refunded ones don't)."""
     def count_refunds(self, user_id: str, since: datetime) -> int:

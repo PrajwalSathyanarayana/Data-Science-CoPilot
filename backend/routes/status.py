@@ -2,34 +2,43 @@
 
 The result is the public report: what the report page shows. The full results (models, tokens, costs, the review's
 original wording, fact IDs, retries) stay on the server.
+
+With accounts on, progress comes from the database and the files from storage, so a report survives restarts.
 """
 from typing import Any, Dict
 
 from fastapi import APIRouter, HTTPException, Request
 
-from ..models import AnalysisRun
-from ..models.public_report import public_report
 from ..utils.report_store import is_report_id
-from ..utils.signed_links import signed_link
 
 router = APIRouter()
+
+NOT_FOUND = "No report with this ID."
+STATUS_FIELDS = ("status", "step", "dataset_name", "created_at", "finished_at", "error")
 
 
 @router.get("/status/{report_id}")
 def report_status(report_id: str, request: Request) -> Dict[str, Any]:
-    store = request.app.state.store
-    job = store.load_job(report_id) if is_report_id(report_id) else None
-    if job is None:
-        raise HTTPException(status_code=404, detail="No report with this ID.")
+    if not is_report_id(report_id):
+        raise HTTPException(status_code=404, detail=NOT_FOUND)
     accounts = request.app.state.accounts
-    if accounts is not None and job.owner is not None and accounts.identify(request).user_id != job.owner:
-        # The same answer as a report that doesn't exist, so IDs can't be probed
-        raise HTTPException(status_code=404, detail="No report with this ID.")
+    if accounts is not None:
+        identity = accounts.identify(request)
+        record = accounts.db.report_for_user(report_id, identity.user_id)
+        if record is None:
+            # Someone else's report gets the same answer as one that doesn't exist, so IDs can't be probed
+            raise HTTPException(status_code=404, detail=NOT_FOUND)
+        saved = record.model_dump(mode="json")
+        body: Dict[str, Any] = {"report_id": record.id, **{name: saved[name] for name in STATUS_FIELDS}}
+    else:
+        job = request.app.state.store.load_job(report_id)
+        if job is None:
+            raise HTTPException(status_code=404, detail=NOT_FOUND)
+        body = job.model_dump(mode="json", exclude={"owner"})
 
-    body: Dict[str, Any] = job.model_dump(mode="json", exclude={"owner"})
-    if job.status == "done":
-        saved = store.load_analysis(report_id)
-        body["result"] = public_report(AnalysisRun.model_validate(saved)).model_dump(mode="json") if saved else None
+    if body["status"] == "done":
+        files = request.app.state.files
+        body["result"] = files.public_report(report_id)
         # Fresh links each time, so a page opened later still gets working downloads
-        body["downloads"] = {name: signed_link(report_id, name) for name in store.available_files(report_id)}
+        body["downloads"] = files.download_links(report_id)
     return body

@@ -111,6 +111,7 @@ async def analyze_file(
     try:
         job = request.app.state.runner.submit(
             contents, filename, settings, owner=caller.user_id if caller is not None else None, loaded=loaded,
+            before_start=(lambda new: accounts.report_started(caller, new.report_id, new.dataset_name)) if caller else None,
         )
     except ServerBusyError:
         raise HTTPException(
@@ -118,6 +119,6 @@ async def analyze_file(
             detail="Too many files are being analysed right now. Please try again in a minute.",
             headers={"Retry-After": "30"},
         )
-    if caller is not None:
-        accounts.report_started(caller, job.report_id, job.dataset_name)
+    if preview_id is not None and not request.app.state.files.keeps_local:
+        request.app.state.store.delete_preview(preview_id)  # the file is in the job now; not kept twice
     return {"report_id": job.report_id, "status": job.status, "status_url": f"/api/status/{job.report_id}"}

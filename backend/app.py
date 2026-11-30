@@ -8,9 +8,10 @@ from fastapi.middleware.cors import CORSMiddleware
 from .config import ALLOWED_ORIGINS, APP_ENV, MAX_FILE_SIZE, UPLOAD_FORM_ALLOWANCE_BYTES
 from .routes import account, analyze, download, health, preview, status
 from .utils.accounts import Accounts
-from .utils.accounts_setup import accounts_from_config
+from .utils.accounts_setup import accounts_from_config, files_from_config
 from .utils.job_runner import JobRunner
-from .utils.report_store import ReportStore
+from .utils.report_files import LocalFiles, ReportFiles
+from .utils.report_store import INTERRUPTED_MESSAGE, ReportStore
 from .utils.upload_limit import UploadSizeLimit
 
 
@@ -19,22 +20,29 @@ def create_app(
     runner: Optional[JobRunner] = None,
     max_upload_bytes: int = MAX_FILE_SIZE,
     accounts: Optional[Accounts] = None,
+    files: Optional[ReportFiles] = None,
     app_env: str = APP_ENV,
 ) -> FastAPI:
     """Build the app. Tests pass their own store (a temporary folder) and runner (a fake Claude client).
 
     `accounts` turns on sign-in, report limits and the budget. Without it the app runs in open mode, which is only
-    allowed outside production.
+    allowed outside production. `files` is where finished reports are kept: Supabase Storage in production,
+    the local reports folder otherwise.
     """
     if accounts is None and app_env.lower() == "production":
         raise RuntimeError("Accounts must be configured in production: the site can't run without sign-in and limits")
+    if app_env.lower() == "production" and (files is None or files.keeps_local):
+        raise RuntimeError("Report storage must be configured in production: a server's own disk is wiped on redeploy")
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         app.state.store = store or ReportStore()
         # Jobs cut off by the last shutdown would otherwise look like they're still running
         app.state.store.mark_interrupted()
-        app.state.runner = runner or JobRunner(app.state.store, accounts=accounts)
+        app.state.files = files or LocalFiles(app.state.store)
+        if accounts is not None:
+            accounts.mark_interrupted(INTERRUPTED_MESSAGE)
+        app.state.runner = runner or JobRunner(app.state.store, accounts=accounts, files=app.state.files)
         yield
         app.state.runner.shutdown()
 
@@ -61,4 +69,4 @@ def create_app(
     return app
 
 
-app = create_app(accounts=accounts_from_config())
+app = create_app(accounts=accounts_from_config(), files=files_from_config())

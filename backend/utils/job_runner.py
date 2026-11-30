@@ -7,10 +7,11 @@ never leaves a job looking like it's still running.
 """
 import logging
 import os
+import shutil
 import threading
 import time
 from concurrent.futures import Future, ThreadPoolExecutor, wait
-from typing import TYPE_CHECKING, Any, Dict, List, Mapping, Optional
+from typing import TYPE_CHECKING, Any, Callable, Dict, List, Mapping, Optional
 
 import anthropic
 
@@ -24,6 +25,7 @@ from ..tools.notebook_generator import generate_notebook
 from .file_handler import FileLoadError, LoadedFile, load_file
 from .metrics_log import MetricsLog, run_line
 from .report_builder import build_pdf
+from .report_files import LocalFiles, ReportFiles, write_public_report
 from .report_store import ReportStore, new_report_id, utc_now
 
 if TYPE_CHECKING:
@@ -48,8 +50,10 @@ class JobRunner:
         client: Optional[anthropic.Anthropic] = None,
         metrics: Optional[MetricsLog] = None,
         accounts: Optional["Accounts"] = None,
+        files: Optional[ReportFiles] = None,
     ) -> None:
         self.store = store
+        self.files = files or LocalFiles(store)
         self.metrics = metrics or MetricsLog()
         self.accounts = accounts  # None = open mode: no owners, no limits
         self.queue_max = queue_max
@@ -60,10 +64,11 @@ class JobRunner:
 
     def submit(
         self, file_bytes: bytes, filename: str, config: AnalyzeConfig, owner: Optional[str] = None,
-        loaded: Optional[LoadedFile] = None,
+        loaded: Optional[LoadedFile] = None, before_start: Optional[Callable[[JobRecord], None]] = None,
     ) -> JobRecord:
         """Queue one analysis and return its job record at once. `loaded` is the file already read by the route
-        (with the same unit choices), so the job doesn't read it twice.
+        (with the same unit choices), so the job doesn't read it twice. `before_start` runs before the job is
+        queued (it records the report for its owner); if it raises, nothing is queued.
 
         Raises:
             ServerBusyError: ANALYSIS_QUEUE_MAX analyses are already waiting or running.
@@ -79,6 +84,8 @@ class JobRunner:
                 created_at=utc_now(),
                 owner=owner,
             )
+            if before_start is not None:
+                before_start(job)
             self.store.save_job(job)
             future = self._pool.submit(self._run, job, file_bytes, filename, config, time.perf_counter(), loaded)
             self._active[job.report_id] = future
@@ -94,6 +101,12 @@ class JobRunner:
         for name, value in changes.items():
             setattr(job, name, value)
         self.store.save_job(job)
+        if self.accounts is not None and job.owner is not None:
+            try:
+                self.accounts.report_progress(job.report_id, job.status, job.step)
+            except Exception:
+                # Progress is shown from the database; a missed update is caught up by the next one
+                logger.warning("Job %s: couldn't save progress to the database", job.report_id)
 
     def _run(
         self, job: JobRecord, file_bytes: bytes, filename: str, config: AnalyzeConfig, queued_at: float,
@@ -138,8 +151,11 @@ class JobRunner:
             self._add_pdf(job, run)
 
             self._update(job, step="saving the report")
-            self.store.save_upload(job.report_id, loaded.df)
+            if self.files.keeps_local:
+                self.store.save_upload(job.report_id, loaded.df)
             self.store.save_analysis(job.report_id, run)
+            write_public_report(self.store, job.report_id, run)
+            self.files.publish(job.report_id)
             self._update(job, status="done", step="done", finished_at=utc_now())
             logger.info("Job %s done in %d ms", job.report_id, run.step_timings_ms.get("total", 0))
         except FileLoadError as exc:
@@ -177,6 +193,9 @@ class JobRunner:
                 except Exception:
                     # Recording the outcome must never hide the report itself
                     logger.exception("Job %s: couldn't record the outcome for its owner", job.report_id)
+            if not self.files.keeps_local:
+                # The files are in storage now: the working folder, and the upload in it, go
+                shutil.rmtree(self.store.folder(job.report_id), ignore_errors=True)
 
     def _add_insights(self, job: JobRecord, run: AnalysisRun, loaded: LoadedFile) -> None:
         """Run the insight step and add its result (and any charts it asked for) to the run.

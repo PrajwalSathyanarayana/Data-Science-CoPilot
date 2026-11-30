@@ -125,6 +125,9 @@ class SupabaseDatabase:
         rows = self._rows("reports", owner_id=f"eq.{user_id}", order="created_at.desc")
         return [ReportRecord.model_validate(row) for row in rows]
 
+    def unfinished_reports(self) -> List[ReportRecord]:
+        return [ReportRecord.model_validate(row) for row in self._rows("reports", status="in.(queued,running)")]
+
     def count_reports(self, user_id: str, since: datetime) -> int:
         return self._counted("reports", owner_id=f"eq.{user_id}", created_at=f"gte.{_iso(since)}",
                              refunded="is.false", is_example="is.false")

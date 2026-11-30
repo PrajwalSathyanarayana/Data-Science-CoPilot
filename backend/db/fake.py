@@ -72,6 +72,10 @@ class FakeDatabase:
             mine = [r for r in self._reports.values() if r.owner_id == user_id]
         return sorted(mine, key=lambda r: r.created_at, reverse=True)
 
+    def unfinished_reports(self) -> List[ReportRecord]:
+        with self._lock:
+            return [r for r in self._reports.values() if r.status in ("queued", "running")]
+
     def count_reports(self, user_id: str, since: datetime) -> int:
         with self._lock:
             return sum(1 for r in self._reports.values()

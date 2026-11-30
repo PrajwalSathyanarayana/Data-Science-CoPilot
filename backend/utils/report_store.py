@@ -161,6 +161,10 @@ class ReportStore:
         with self._lock, open(os.path.join(folder, PREVIEW_UPLOAD), "rb") as handle:
             return handle.read(), info["filename"]
 
+    def delete_preview(self, preview_id: str) -> None:
+        if is_report_id(preview_id):
+            shutil.rmtree(self._preview_folder(preview_id), ignore_errors=True)
+
     def delete_expired_previews(self) -> int:
         """Remove previews past their time, so a chosen-but-never-analysed file isn't kept."""
         base = os.path.join(self.root, PREVIEWS_DIR)

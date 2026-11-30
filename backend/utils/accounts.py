@@ -102,6 +102,16 @@ class Accounts:
                 "resets_on": next_reset(now, decision.reason).isoformat() if decision.reason != "guest_used" else None,
             })
 
+    def report_progress(self, report_id: str, status: str, step: str) -> None:
+        self.db.update_report(report_id, status=status, step=step)
+
+    def mark_interrupted(self, message: str) -> int:
+        """At startup: reports the last shutdown cut off are failed, and refunded (the failure was ours)."""
+        cut_off = self.db.unfinished_reports()
+        for report in cut_off:
+            self.report_finished(report.id, "failed", message, "unexpected", None)
+        return len(cut_off)
+
     def report_started(self, caller: Caller, report_id: str, dataset_name: str) -> None:
         now = self.now()
         self.db.add_report(ReportRecord(id=report_id, owner_id=caller.user_id, dataset_name=dataset_name,
@@ -116,7 +126,7 @@ class Accounts:
         if report is None:
             return
         now = self.now()
-        report = self.db.update_report(report_id, status=status, error=error, finished_at=now)
+        report = self.db.update_report(report_id, status=status, step=status, error=error, finished_at=now)
         cost = (llm_totals(run.all_llm_calls).get("cost_usd") or 0.0) if run is not None else 0.0
         record_outcome(self.db, self.notifier, report, cost, failure_kind(job_failure, run), now)
 
