@@ -5,6 +5,8 @@ original wording, fact IDs, retries) stay on the server.
 
 With accounts on, progress comes from the database and the files from storage, so a report survives restarts.
 A guest's report carries "expires_at" (the page counts down to it); after that time, or once deleted, it's a 404.
+A failed report says whether it counts against the person's limits ("counts_toward_limit"): it doesn't when the
+problem was ours. It is null until that is decided, a moment after the failure is saved.
 """
 from typing import Any, Dict
 
@@ -31,6 +33,8 @@ def report_status(report_id: str, request: Request) -> Dict[str, Any]:
             raise HTTPException(status_code=404, detail=NOT_FOUND)
         saved = record.model_dump(mode="json")
         body: Dict[str, Any] = {"report_id": record.id, **{name: saved[name] for name in STATUS_FIELDS}}
+        decided = record.status == "failed" and record.failure is not None
+        body["counts_toward_limit"] = (not record.refunded) if decided else None
     else:
         job = request.app.state.store.load_job(report_id)
         if job is None:

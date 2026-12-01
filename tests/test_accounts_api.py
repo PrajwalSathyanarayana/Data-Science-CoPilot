@@ -147,6 +147,25 @@ def test_a_report_that_failed_because_of_us_is_refunded(site, monkeypatch):
     record = db.get_report(status["report_id"])
     assert (record.status, record.failure, record.refunded) == ("failed", "unexpected", True)
     assert client.get("/api/me/usage", headers=PRIYA).json()["reports_left_today"] == 2  # not counted
+    assert status["counts_toward_limit"] is False  # the progress page says it doesn't count
+
+
+def test_a_report_that_failed_because_of_the_file_counts(site, monkeypatch):
+    client, runner, _, _ = site
+    from backend.utils.file_handler import FileLoadError
+
+    def unreadable(*args, **kwargs):
+        raise FileLoadError("The file has no data rows.")
+
+    monkeypatch.setattr("backend.utils.job_runner.run_analysis", unreadable)
+    status = finish(client, runner, upload(client, PRIYA), PRIYA)
+    assert (status["status"], status["error"], status["counts_toward_limit"]) == (
+        "failed", "The file has no data rows.", True)
+
+
+def test_a_finished_report_has_no_limit_note(site):
+    client, runner, _, _ = site
+    assert finish(client, runner, upload(client, PRIYA), PRIYA)["counts_toward_limit"] is None
 
 
 def test_the_banner_and_the_pause(site):
