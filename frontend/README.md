@@ -9,6 +9,18 @@ npm install
 npm run dev        # http://localhost:5173 (the API is expected on http://localhost:8000)
 ```
 
+## Sign-in (optional in development)
+
+Without settings the site runs in open mode, like the API in development: no sign-in, no limits. To use the real
+Supabase project, create `frontend/.env.local` (never committed) with:
+
+```
+VITE_SUPABASE_URL=https://<project-id>.supabase.co
+VITE_SUPABASE_PUBLISHABLE_KEY=<the publishable key>
+```
+
+Only the publishable key goes here: it is meant to be public. The secret key stays on the server.
+
 ## Checks
 
 ```bash

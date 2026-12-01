@@ -198,7 +198,7 @@ strata/
 │   └── src/
 │       ├── app/                     entry point, routes, providers
 │       ├── pages/                   one file per page
-│       ├── features/                each page's parts: upload, home, (report, account... to come)
+│       ├── features/                each page's parts: upload, home, analyze, auth (report, account... to come)
 │       ├── api/                     calls to the API, every answer checked with Zod
 │       ├── components/              shared pieces: top bar, footer, logo, light/dark switch
 │       ├── lib/                     helpers (light/dark choice)
