@@ -25,6 +25,9 @@ GitHub Actions runs all of them on every push.
 
 - `src/app/`: entry point, routes, providers
 - `src/pages/`: one file per page
+- `src/features/`: each page's parts (upload, home, ...)
+- `src/api/`: calls to the Strata API; every answer is checked against a Zod schema before a page uses it
+- `src/test/`: test setup, and a stand-in API (MSW) so tests never reach anything real
 - `src/components/`: shared pieces (top bar, footer, logo, light/dark switch)
 - `src/lib/`: helpers
 - `src/styles/index.css`: the colour tokens for light and dark; components use the token names, never raw colours
