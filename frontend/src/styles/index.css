@@ -1,0 +1,162 @@
+/* Strata's colours, in one place. Every component uses these tokens (bg, surface, text, primary...), never raw
+   hex values, so the light and dark looks are just two sets of the same names. Colours come from the logo:
+   emerald, teal, sky, indigo, violet. */
+@import '@fontsource-variable/inter';
+@import 'tailwindcss';
+
+@theme inline {
+  --font-sans: 'Inter Variable', 'Segoe UI', Roboto, system-ui, sans-serif;
+  --font-mono: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+
+  --color-bg: var(--bg);
+  --color-bg-deep: var(--bg-deep);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-raised: var(--raised);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-text: var(--text);
+  --color-text-2: var(--text-2);
+  --color-muted: var(--muted);
+  --color-faint: var(--faint);
+  --color-primary: var(--primary);
+  --color-on-primary: var(--on-primary);
+  --color-link: var(--link);
+  --color-focus: var(--focus);
+  --color-good: var(--good);
+  --color-good-bg: var(--good-bg);
+  --color-good-line: var(--good-line);
+  --color-warn: var(--warn);
+  --color-warn-bg: var(--warn-bg);
+  --color-warn-line: var(--warn-line);
+  --color-bad: var(--bad);
+  --color-bad-bg: var(--bad-bg);
+  --color-bad-line: var(--bad-line);
+  --color-danger: var(--danger);
+  --color-on-danger: var(--on-danger);
+  --color-band-1: var(--band-1);
+  --color-band-2: var(--band-2);
+  --color-band-3: var(--band-3);
+  --color-band-4: var(--band-4);
+  --color-band-5: var(--band-5);
+}
+
+/* Dark: the default */
+:root,
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #0e1013;
+  --bg-deep: #0b0d10;
+  --surface: #161a21;
+  --surface-2: #12161c;
+  --raised: #1f2530;
+  --line: #262c36;
+  --line-strong: #2e3541;
+  --text: #f3f4f6;
+  --text-2: #cbd5e1;
+  --muted: #a7afbc;
+  --faint: #8b94a3;
+  --primary: #34d399;
+  --on-primary: #052e22;
+  --link: #7dd3fc;
+  --focus: #7dd3fc;
+  --good: #a7f3d0;
+  --good-bg: #13261f;
+  --good-line: #1f5a45;
+  --warn: #fde68a;
+  --warn-bg: #2b2410;
+  --warn-line: #5c4a12;
+  --bad: #fecaca;
+  --bad-bg: #2a1517;
+  --bad-line: #4b2a2e;
+  --danger: #f87171;
+  --on-danger: #2a0b0b;
+  --band-1: #34d399;
+  --band-2: #2dd4bf;
+  --band-3: #38bdf8;
+  --band-4: #818cf8;
+  --band-5: #c084fc;
+}
+
+/* Light: the same names, deeper accents so text stays readable on white */
+:root[data-theme='light'] {
+  color-scheme: light;
+  --bg: #f8fafc;
+  --bg-deep: #f1f5f9;
+  --surface: #ffffff;
+  --surface-2: #f8fafc;
+  --raised: #f1f5f9;
+  --line: #e2e8f0;
+  --line-strong: #cbd5e1;
+  --text: #0f172a;
+  --text-2: #334155;
+  --muted: #475569;
+  --faint: #64748b;
+  --primary: #047857;
+  --on-primary: #ffffff;
+  --link: #0369a1;
+  --focus: #0284c7;
+  --good: #065f46;
+  --good-bg: #ecfdf5;
+  --good-line: #a7f3d0;
+  --warn: #78350f;
+  --warn-bg: #fef3c7;
+  --warn-line: #fcd34d;
+  --bad: #991b1b;
+  --bad-bg: #fee2e2;
+  --bad-line: #fca5a5;
+  --danger: #dc2626;
+  --on-danger: #ffffff;
+  --band-1: #059669;
+  --band-2: #0d9488;
+  --band-3: #0284c7;
+  --band-4: #4f46e5;
+  --band-5: #9333ea;
+}
+
+@layer base {
+  html {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+  body {
+    margin: 0;
+    min-height: 100vh;
+  }
+  a {
+    color: var(--link);
+  }
+  :focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+  }
+}
+
+/* Skips straight to the page's content for keyboard users; visible only when focused */
+.skip-link {
+  position: absolute;
+  left: 12px;
+  top: -48px;
+  z-index: 100;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: var(--primary);
+  color: var(--on-primary);
+  font-weight: 600;
+  text-decoration: none;
+}
+.skip-link:focus {
+  top: 12px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

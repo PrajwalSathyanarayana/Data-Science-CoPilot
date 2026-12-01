@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="36 14 318 280" width="318" height="280" fill="none">
+  <defs>
+    <linearGradient id="w1" x1="45" y1="70" x2="330" y2="95" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#10B981"/><stop offset="55%" stop-color="#34D399"/><stop offset="100%" stop-color="#059669"/></linearGradient>
+    <linearGradient id="w2" x1="45" y1="115" x2="330" y2="135" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#0F766E"/><stop offset="55%" stop-color="#14B8A6"/><stop offset="100%" stop-color="#115E59"/></linearGradient>
+    <linearGradient id="w3" x1="45" y1="155" x2="330" y2="175" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#1D4ED8"/><stop offset="55%" stop-color="#0EA5E9"/><stop offset="100%" stop-color="#2563EB"/></linearGradient>
+    <linearGradient id="w4" x1="45" y1="195" x2="330" y2="215" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#4338CA"/><stop offset="55%" stop-color="#6366F1"/><stop offset="100%" stop-color="#4F46E5"/></linearGradient>
+    <linearGradient id="w5" x1="45" y1="235" x2="330" y2="255" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#7E22CE"/><stop offset="50%" stop-color="#C084FC"/><stop offset="100%" stop-color="#9333EA"/></linearGradient>
+  </defs>
+  <path d="M 45 236 C 115 266, 215 180, 330 226 L 330 260 C 215 216, 115 302, 45 268 Z" fill="url(#w5)" fill-opacity="0.9"/>
+  <path d="M 45 196 C 115 226, 215 140, 330 186 L 330 220 C 215 176, 115 262, 45 228 Z" fill="url(#w4)" fill-opacity="0.9"/>
+  <path d="M 45 156 C 115 186, 215 100, 330 146 L 330 180 C 215 136, 115 222, 45 188 Z" fill="url(#w3)" fill-opacity="0.9"/>
+  <path d="M 45 116 C 115 146, 215 60, 330 106 L 330 140 C 215 96, 115 182, 45 148 Z" fill="url(#w2)" fill-opacity="0.9"/>
+  <path d="M 45 76 C 115 106, 215 20, 330 66 L 330 100 C 215 56, 115 142, 45 108 Z" fill="url(#w1)" fill-opacity="0.95"/>
+  <g stroke="#E0F2FE" stroke-opacity="0.45" stroke-width="1.4">
+    <line x1="158" y1="112" x2="222" y2="95"/><line x1="222" y1="95" x2="262" y2="128"/><line x1="262" y1="128" x2="196" y2="152"/>
+    <line x1="196" y1="152" x2="158" y2="112"/><line x1="196" y1="152" x2="124" y2="198"/><line x1="124" y1="198" x2="178" y2="214"/>
+    <line x1="178" y1="214" x2="245" y2="192"/><line x1="245" y1="192" x2="262" y2="128"/><line x1="178" y1="214" x2="218" y2="246"/>
+  </g>
+  <g>
+    <circle cx="158" cy="112" r="3.4" fill="#A7F3D0"/><circle cx="222" cy="95" r="4" fill="#FFFFFF"/><circle cx="262" cy="128" r="4.4" fill="#7DD3FC"/>
+    <circle cx="196" cy="152" r="3.6" fill="#E0F2FE"/><circle cx="124" cy="198" r="4.2" fill="#C4B5FD"/><circle cx="178" cy="214" r="3.6" fill="#FFFFFF"/>
+    <circle cx="245" cy="192" r="3.8" fill="#DDD6FE"/><circle cx="218" cy="246" r="4.2" fill="#F0ABFC"/>
+  </g>
+</svg>

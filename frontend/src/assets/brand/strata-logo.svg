@@ -1,0 +1,122 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 940 340" width="940" height="340" fill="none">
+  <defs>
+    
+    <linearGradient id="wave1" x1="45" y1="70" x2="330" y2="95" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#10B981" />
+      <stop offset="55%" stop-color="#34D399" />
+      <stop offset="100%" stop-color="#059669" />
+    </linearGradient>
+
+    <linearGradient id="wave2" x1="45" y1="115" x2="330" y2="135" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0F766E" />
+      <stop offset="55%" stop-color="#14B8A6" />
+      <stop offset="100%" stop-color="#115E59" />
+    </linearGradient>
+
+    <linearGradient id="wave3" x1="45" y1="155" x2="330" y2="175" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1D4ED8" />
+      <stop offset="55%" stop-color="#0EA5E9" />
+      <stop offset="100%" stop-color="#2563EB" />
+    </linearGradient>
+
+    <linearGradient id="wave4" x1="45" y1="195" x2="330" y2="215" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#4338CA" />
+      <stop offset="55%" stop-color="#6366F1" />
+      <stop offset="100%" stop-color="#4F46E5" />
+    </linearGradient>
+
+    <linearGradient id="wave5" x1="45" y1="235" x2="330" y2="255" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#7E22CE" />
+      <stop offset="50%" stop-color="#C084FC" />
+      <stop offset="100%" stop-color="#9333EA" />
+    </linearGradient>
+
+    
+    <filter id="glow-soft" x="-25%" y="-25%" width="150%" height="150%">
+      <feGaussianBlur stdDeviation="12" result="blur" />
+      <feMerge>
+        <feMergeNode in="blur" />
+        <feMergeNode in="SourceGraphic" />
+      </feMerge>
+    </filter>
+
+    <filter id="node-glow" x="-100%" y="-100%" width="300%" height="300%">
+      <feGaussianBlur stdDeviation="2.5" result="blur" />
+      <feMerge>
+        <feMergeNode in="blur" />
+        <feMergeNode in="SourceGraphic" />
+      </feMerge>
+    </filter>
+  </defs>
+
+  
+  <g id="strata-icon">
+    
+    <path d="M 55 246 C 120 274, 215 190, 320 236 L 320 264 C 215 222, 120 302, 55 270 Z" fill="#A855F7" fill-opacity="0.35" filter="url(#glow-soft)" />
+
+    
+    <path d="M 45 236 C 115 266, 215 180, 330 226 L 330 260 C 215 216, 115 302, 45 268 Z" fill="url(#wave5)" fill-opacity="0.86" />
+    <path d="M 45 236 C 115 266, 215 180, 330 226" stroke="#E9D5FF" stroke-opacity="0.7" stroke-width="1.6" stroke-linecap="round" />
+
+    
+    <path d="M 45 196 C 115 226, 215 140, 330 186 L 330 220 C 215 176, 115 262, 45 228 Z" fill="url(#wave4)" fill-opacity="0.82" />
+    <path d="M 45 196 C 115 226, 215 140, 330 186" stroke="#A5B4FC" stroke-opacity="0.6" stroke-width="1.5" stroke-linecap="round" />
+
+    
+    <path d="M 45 156 C 115 186, 215 100, 330 146 L 330 180 C 215 136, 115 222, 45 188 Z" fill="url(#wave3)" fill-opacity="0.82" />
+    <path d="M 45 156 C 115 186, 215 100, 330 146" stroke="#7DD3FC" stroke-opacity="0.65" stroke-width="1.5" stroke-linecap="round" />
+
+    
+    <path d="M 45 116 C 115 146, 215 60, 330 106 L 330 140 C 215 96, 115 182, 45 148 Z" fill="url(#wave2)" fill-opacity="0.82" />
+    <path d="M 45 116 C 115 146, 215 60, 330 106" stroke="#5EEAD4" stroke-opacity="0.6" stroke-width="1.5" stroke-linecap="round" />
+
+    
+    <path d="M 45 76 C 115 106, 215 20, 330 66 L 330 100 C 215 56, 115 142, 45 108 Z" fill="url(#wave1)" fill-opacity="0.92" />
+    <path d="M 45 76 C 115 106, 215 20, 330 66" stroke="#A7F3D0" stroke-opacity="0.85" stroke-width="1.8" stroke-linecap="round" />
+
+    
+    <g stroke="#E0F2FE" stroke-opacity="0.4" stroke-width="1">
+      <line x1="158" y1="112" x2="222" y2="95" />
+      <line x1="222" y1="95" x2="262" y2="128" />
+      <line x1="262" y1="128" x2="196" y2="152" />
+      <line x1="196" y1="152" x2="158" y2="112" />
+      <line x1="196" y1="152" x2="124" y2="198" />
+      <line x1="124" y1="198" x2="178" y2="214" />
+      <line x1="178" y1="214" x2="245" y2="192" />
+      <line x1="245" y1="192" x2="262" y2="128" />
+      <line x1="178" y1="214" x2="218" y2="246" />
+      <line x1="245" y1="192" x2="296" y2="172" />
+      <line x1="124" y1="198" x2="88" y2="224" />
+    </g>
+
+    
+    <g filter="url(#node-glow)">
+      <circle cx="158" cy="112" r="2.6" fill="#A7F3D0" />
+      <circle cx="222" cy="95" r="3.2" fill="#FFFFFF" />
+      <circle cx="262" cy="128" r="3.6" fill="#7DD3FC" />
+      <circle cx="196" cy="152" r="2.8" fill="#E0F2FE" />
+      <circle cx="124" cy="198" r="3.5" fill="#C4B5FD" />
+      <circle cx="178" cy="214" r="2.8" fill="#FFFFFF" />
+      <circle cx="245" cy="192" r="3.0" fill="#DDD6FE" />
+      <circle cx="218" cy="246" r="3.4" fill="#F0ABFC" />
+      <circle cx="296" cy="172" r="2.2" fill="#93C5FD" />
+      <circle cx="88" cy="224" r="2.2" fill="#A5B4FC" />
+    </g>
+
+    
+    <g fill="#E2E8F0" fill-opacity="0.65">
+      <circle cx="348" cy="144" r="1.8" fill="#5EEAD4" />
+      <circle cx="310" cy="268" r="1.6" fill="#D8B4FE" />
+      <circle cx="282" cy="282" r="1.4" fill="#C084FC" />
+      <circle cx="62" cy="174" r="1.5" fill="#7DD3FC" />
+      <circle cx="278" cy="78" r="1.6" fill="#6EE7B7" />
+    </g>
+  </g>
+
+  
+  <g id="strata-wordmark">
+    <text x="392" y="188" fill="#F3F4F6" font-family="Inter, &#39;Segoe UI&#39;, Roboto, -apple-system, BlinkMacSystemFont, sans-serif" font-size="136" font-weight="600" letter-spacing="-2.5">Strata</text>
+
+    <text x="398" y="232" fill="#CBD5E1" font-family="Inter, &#39;Segoe UI&#39;, Roboto, -apple-system, BlinkMacSystemFont, sans-serif" font-size="19.5" font-weight="400" letter-spacing="4.2">AI-POWERED DATA SCIENCE ASSISTANT</text>
+  </g>
+</svg>
