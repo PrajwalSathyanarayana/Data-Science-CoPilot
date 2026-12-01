@@ -2,7 +2,8 @@
 
 GET    /api/site                 {"warning", "paused", "banner"}: shown to everyone; no amounts leave the server
 GET    /api/me/usage             whether the caller can start a report now, and what's left today and this month
-GET    /api/me/reports           the caller's reports, newest first; a guest's carry "expires_at" for the countdown
+GET    /api/me/reports           the caller's reports, newest first, with the step a running one is on; a guest's
+                                 carry "expires_at" for the countdown
 DELETE /api/me/reports/<id>      delete one report and all its files (204; 404 not theirs; 409 still running)
 DELETE /api/me                   delete the account: {"confirm": "<username>"} (204; 400 wrong; 403 guest; 409 running)
 In open mode (no accounts configured) there are no limits: /api/site reports nothing to show, /api/me/* is 404.
@@ -48,7 +49,8 @@ def my_reports(request: Request) -> Dict[str, Any]:
     identity = accounts.identify(request)
     reports = accounts.reports_for(identity)
     return {"reports": [
-        {"report_id": r.id, "dataset_name": r.dataset_name, "status": r.status, "created_at": r.created_at.isoformat(),
+        {"report_id": r.id, "dataset_name": r.dataset_name, "status": r.status, "step": r.step,
+         "created_at": r.created_at.isoformat(),
          "finished_at": r.finished_at.isoformat() if r.finished_at else None,
          "expires_at": r.expires_at.isoformat() if r.expires_at else None}
         for r in reports

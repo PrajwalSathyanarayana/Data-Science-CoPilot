@@ -123,6 +123,7 @@ def test_my_reports_lists_only_mine(site):
     finish(client, runner, upload(client, SAM), SAM)
     listed = client.get("/api/me/reports", headers=PRIYA).json()["reports"]
     assert [r["report_id"] for r in listed] == [mine]
+    assert (listed[0]["status"], listed[0]["step"], listed[0]["dataset_name"]) == ("done", "done", "weather_ddmm.csv")
 
 
 # ---------------------------------------------------------------------------
