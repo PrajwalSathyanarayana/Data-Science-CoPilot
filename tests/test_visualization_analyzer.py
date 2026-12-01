@@ -51,6 +51,25 @@ def test_charts_follow_the_findings_in_report_order(orders):
     assert ids[19:] == [f"dist_{i}" for i in range(1, 16)]
 
 
+@pytest.mark.parametrize("name, target", [("shop_orders.csv", "returned"), ("weather_ddmm.csv", "storm_warning"),
+                                          ("survey_with_gaps.csv", None), ("hospital.xlsx", None)])
+def test_every_chart_names_both_axes(name, target):
+    # Heatmaps label their rows and columns with the column names instead; a box chart's one box is labelled with
+    # its column's name along the bottom, so only its value axis needs a title
+    result = run_all(load(name), target=target)
+    for c in result.payload["charts"]:
+        if c["kind"] == "heatmap":
+            continue
+        layout = c["figure"]["layout"]
+        axes = ("yaxis",) if c["kind"] == "box" else ("xaxis", "yaxis")
+        titles = [(layout.get(axis) or {}).get("title", {}).get("text") for axis in axes]
+        assert all(titles), (name, c["id"], titles)
+
+
+def test_time_charts_name_the_period(orders):
+    assert chart(orders, "time_1")["figure"]["layout"]["xaxis"]["title"]["text"].endswith("(per week)")
+
+
 def test_summary_lists_chart_ids_and_titles_for_the_llm(orders):
     lines = orders.summary.splitlines()
     assert lines[0] == "Charts (34) - refer to a chart by its id:"

@@ -123,7 +123,7 @@ def _missing_chart(missing: Mapping[str, Any]) -> Optional[Dict[str, Any]]:
         f"{len(columns):,} column(s) with gaps shown; most affected: {top['name']} "
         f"({format_pct(top['missing_pct'] + top['placeholder_pct'])})"
     )
-    figure = _figure(traces, barmode="stack", yaxis_title="% of rows")
+    figure = _figure(traces, barmode="stack", xaxis_title="column", yaxis_title="% of rows")
     return _chart("missing_values", "bar", "Missing values per column", caption, names, figure)
 
 
@@ -174,7 +174,7 @@ def _balance_charts(df: pd.DataFrame, target_column: Optional[str], flags: Seque
         total = int(counts.sum())
         smallest = counts.index[-1]
         caption = f"{name}: smallest group '{smallest}': {format_pct(100 * counts.iloc[-1] / total)} ({int(counts.iloc[-1]):,} of {total:,} rows)"
-        figure = _figure([go.Bar(x=[str(v) for v in counts.index], y=counts.tolist())], yaxis_title="rows")
+        figure = _figure([go.Bar(x=[str(v) for v in counts.index], y=counts.tolist())], xaxis_title=_l(name), yaxis_title="rows")
         charts.append(_chart(f"balance_{len(charts) + 1}", "bar", f"Class balance of {_m(name)}", caption, [name], figure))
     return charts
 
@@ -308,7 +308,7 @@ def _box_chart(df: pd.DataFrame, column: Dict[str, Any]) -> Dict[str, Any]:
         + (", log scale" if column["log_scale"] else "")
         + (f"; {column['dominant']['share']:.0%} of rows are {format_number(column['dominant']['value'])} and not shown" if column["dominant"] else "")
     )
-    return _chart("", "box", f"Outliers in {_m(name)}", caption, [name], _figure(traces, **layout))
+    return _chart("", "box", f"Outliers in {_m(name)}", caption, [name], _figure(traces, yaxis_title=_l(name), **layout))
 
 
 # --- time charts ---
@@ -339,7 +339,8 @@ def _time_charts(df: pd.DataFrame, flags: Sequence[ColumnFlag], target_column: O
         counts = frame.groupby(pd.Grouper(key="date", freq=code)).size()
         x = [d.strftime("%Y-%m-%d") for d in counts.index]
         caption = f"{name}: {len(present):,} dated rows from {present.min().date()} to {present.max().date()}, counted per {period}"
-        figure = _figure([go.Scatter(x=x, y=counts.tolist(), mode="lines+markers")], yaxis_title="rows")
+        when = f"{_l(name)} (per {period})"
+        figure = _figure([go.Scatter(x=x, y=counts.tolist(), mode="lines+markers")], xaxis_title=when, yaxis_title="rows")
         charts.append(_chart("", "line", f"Rows per {period} over {_m(name)}", caption, [name], figure))
 
         # The target over time: its average (numbers) or the share of its less common value (two values)
@@ -358,7 +359,7 @@ def _time_charts(df: pd.DataFrame, flags: Sequence[ColumnFlag], target_column: O
                 continue
             by_period = pd.DataFrame({"date": dates, "v": series}).dropna().groupby(pd.Grouper(key="date", freq=code))["v"].mean()
             figure = _figure([go.Scatter(x=[d.strftime("%Y-%m-%d") for d in by_period.index], y=by_period.round(6).tolist(), mode="lines+markers")],
-                             yaxis_title=what)
+                             xaxis_title=when, yaxis_title=what)
             charts.append(_chart("", "line", f"{what} per {period} over {_m(name)}",
                                  f"{target_name} over {name}, per {period}", [name, target_name], figure))
     return charts
@@ -400,7 +401,7 @@ def _distribution_chart(df: pd.DataFrame, position: int, log_scale: bool) -> Opt
     is_other = counts.index.astype(str).str.startswith("other (")
     counts = pd.concat([counts[~is_other], counts[is_other]])
     caption = f"{name}: {labels.nunique():,} different values; most common '{counts.index[0]}' ({int(counts.iloc[0]):,} rows)"
-    figure = _figure([go.Bar(x=[str(v) for v in counts.index], y=counts.tolist())], yaxis_title="rows")
+    figure = _figure([go.Bar(x=[str(v) for v in counts.index], y=counts.tolist())], xaxis_title=_l(name), yaxis_title="rows")
     return _chart("", "bar", f"Most common values of {_m(name)}", caption, [name], figure)
 
 
