@@ -100,10 +100,21 @@ def test_a_guest_gets_one_report(site):
 def test_usage_shows_whats_left(site):
     client, runner, _, _ = site
     assert client.get("/api/me/usage", headers=PRIYA).json() == {
-        "can_start": True, "message": None, "reports_left_today": 2, "reports_left_this_month": 10, "is_guest": False,
+        "can_start": True, "message": None, "reason": None, "reports_left_today": 2, "reports_left_this_month": 10,
+        "is_guest": False,
     }
     finish(client, runner, upload(client, PRIYA), PRIYA)
     assert client.get("/api/me/usage", headers=PRIYA).json()["reports_left_today"] == 1
+
+
+def test_usage_gives_the_reason_a_new_report_cant_start(site):
+    # The page shows the matching title ("Today's reports are used") before anyone fills in the form
+    client, runner, _, _ = site
+    for _ in range(2):
+        finish(client, runner, upload(client, PRIYA), PRIYA)
+    usage = client.get("/api/me/usage", headers=PRIYA).json()
+    assert (usage["can_start"], usage["reason"]) == (False, "daily")
+    assert usage["message"].startswith("You've used today's 2 reports")
 
 
 def test_my_reports_lists_only_mine(site):

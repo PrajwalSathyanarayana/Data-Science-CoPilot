@@ -220,6 +220,7 @@ class Accounts:
         return {
             "can_start": decision.allowed,
             "message": decision.message,
+            "reason": decision.reason,  # the same reasons a refused analysis gives
             "reports_left_today": decision.reports_left_today,
             "reports_left_this_month": decision.reports_left_this_month,
             "is_guest": caller.is_guest,
