@@ -269,3 +269,47 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+/* The progress page: the five bands breathe while the analysis runs */
+@keyframes wave {
+  0%,
+  100% {
+    transform: scaleX(0.7);
+    opacity: 0.45;
+  }
+  50% {
+    transform: scaleX(1.03);
+    opacity: 1;
+  }
+}
+.wave {
+  transform-origin: left center;
+  animation: wave 1.1s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .wave {
+    animation: none;
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* A message that slides up at the bottom of the screen */
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.toast-in {
+  animation: toast-in 0.25s ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .toast-in {
+    animation: none;
+  }
+}

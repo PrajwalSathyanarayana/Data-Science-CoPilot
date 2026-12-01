@@ -5,8 +5,9 @@ import { AnalyzePage } from '@/pages/AnalyzePage'
 import { HomePage } from '@/pages/HomePage'
 import { NotFoundPage } from '@/pages/NotFoundPage'
 import { Placeholder } from '@/pages/Placeholder'
+import { ReportPage } from '@/pages/ReportPage'
 
-// Every address on the site. The report page will be loaded only when opened, so the home page stays light.
+// Every address on the site. The charting library loads only when a chart is drawn, so other pages stay light.
 export const routes = [
   {
     element: <PageShell />,
@@ -14,7 +15,7 @@ export const routes = [
       { path: '/', element: <HomePage /> },
       { path: '/analyze', element: <AnalyzePage /> },
       { path: '/reports', element: <Placeholder title="My reports" /> },
-      { path: '/reports/:reportId', element: <Placeholder title="Report" /> },
+      { path: '/reports/:reportId', element: <ReportPage /> },
       { path: '/samples/:slug', element: <Placeholder title="Sample report" /> },
       { path: '/account', element: <Placeholder title="Account" /> },
       { path: '/signin', element: <Placeholder title="Sign in" /> },
