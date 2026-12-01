@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useMemo, useState } from 'react'
 
 import type { PublicReport } from '@/api/report'
+import { useToast } from '@/components/Toast'
 import { openLink } from '@/lib/navigate'
 
 import { ChartView } from './ChartView'
@@ -76,8 +77,7 @@ export function ReportView({ report, datasetName, createdAt, expiresAt, getDownl
     () => new Set(report.insights.filter((i) => i.key_finding).map((i) => i.number)),
   )
   const [chartsOpen, setChartsOpen] = useState(!hasInsights)
-  const [toast, setToast] = useState('')
-  const toastTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
+  const [toast, say] = useToast()
 
   // Going to a chart opens whatever holds it first, then scrolls once it is on the page
   function jump(chartId: string) {
@@ -93,13 +93,6 @@ export function ReportView({ report, datasetName, createdAt, expiresAt, getDownl
       document.getElementById(`chart-${chartId}`)?.scrollIntoView?.({ behavior: 'smooth', block: 'start' }),
     )
   }
-
-  function say(text: string) {
-    clearTimeout(toastTimer.current)
-    setToast(text)
-    toastTimer.current = setTimeout(() => setToast(''), 4000)
-  }
-  useEffect(() => () => clearTimeout(toastTimer.current), [])
 
   async function download(file: string) {
     try {
@@ -344,15 +337,7 @@ export function ReportView({ report, datasetName, createdAt, expiresAt, getDownl
         </div>
       </section>
 
-      {toast && (
-        <div
-          role="status"
-          className="toast-in fixed bottom-7 left-1/2 z-50 flex max-w-[calc(100vw-48px)] -translate-x-1/2 items-center gap-2.5 rounded-xl bg-text px-4 py-3 text-[15px] font-medium text-bg shadow-2xl"
-        >
-          <DownloadIcon />
-          {toast}
-        </div>
-      )}
+      {toast}
       <ChatTeaser />
     </div>
   )

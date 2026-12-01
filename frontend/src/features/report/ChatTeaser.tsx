@@ -2,10 +2,12 @@ import { useEffect, useState } from 'react'
 
 import chatIcon from '@/assets/brand/chatbot-icon.svg'
 
+import { ABOUT_ONE, type ChatWords } from './chatWords'
+
 // A preview of the chat coming in Strata 2.0: a button that stays in the corner while the page scrolls, opening a
 // panel that explains what it will do. Nothing can be typed or sent yet.
 
-export function ChatTeaser() {
+export function ChatTeaser({ words = ABOUT_ONE }: { words?: ChatWords }) {
   const [open, setOpen] = useState(false)
   // Room at the end of the page, so the button never covers the footer's last line
   useEffect(() => {
@@ -25,7 +27,7 @@ export function ChatTeaser() {
           <div className="flex items-center gap-2.5">
             <img src={chatIcon} alt="" width={30} height={30} />
             <h2 id="chat-title" className="m-0 flex-1 text-[17px] font-bold">
-              Chat with your report
+              {words.title}
             </h2>
             <button
               type="button"
@@ -50,15 +52,12 @@ export function ChatTeaser() {
           <span className="self-start rounded-full bg-raised px-2.5 py-0.5 text-xs font-semibold text-band-5">
             Coming in Strata 2.0
           </span>
-          <p className="m-0 text-sm leading-relaxed text-text-2">
-            Soon you'll be able to ask questions about this report, like "Which finding matters most?" or "Which model
-            should I try first?", and get answers drawn from this report's own findings.
-          </p>
+          <p className="m-0 text-sm leading-relaxed text-text-2">{words.text}</p>
           <div className="flex gap-2">
             <input
               disabled
-              placeholder="Ask about this report"
-              aria-label="Ask about this report (coming soon)"
+              placeholder={words.ask}
+              aria-label={`${words.ask} (coming soon)`}
               className="min-h-11 min-w-0 flex-1 cursor-not-allowed rounded-[10px] border border-line-strong bg-bg px-3 text-sm text-faint"
             />
             <button
@@ -88,8 +87,8 @@ export function ChatTeaser() {
         type="button"
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
-        aria-label="Chat with your report (coming soon)"
-        title="Chat with your report (coming soon)"
+        aria-label={`${words.title} (coming soon)`}
+        title={`${words.title} (coming soon)`}
         className="fixed right-5 bottom-5 z-40 flex size-16 items-center justify-center rounded-[18px] p-0 shadow-2xl"
       >
         <img src={chatIcon} alt="" width={64} height={64} className="block" />
