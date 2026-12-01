@@ -160,6 +160,23 @@ def parse_date_column(series: pd.Series, dayfirst: Optional[bool] = None) -> pd.
     return full.reindex(series.index)
 
 
+def date_format_used(series: pd.Series, dayfirst: Optional[bool] = None) -> Optional[str]:
+    """The single format (e.g. "%d/%m/%Y") that reads this column exactly as parse_date_column does, or None when
+    no single format does (mixed formats, or a column already holding dates). The notebook repeats the parsing
+    with it, so its dates match the report's."""
+    if pd.api.types.is_datetime64_any_dtype(series):
+        return None
+    values = series.dropna().astype(str)
+    if values.empty:
+        return None
+    full = parse_date_column(series, dayfirst).loc[values.index]
+    candidates = dict.fromkeys(_candidate_formats(values.iloc[0], None) + _candidate_formats(values.iloc[0], True))
+    for fmt in candidates:
+        if pd.to_datetime(values, errors="coerce", format=fmt).equals(full):
+            return fmt
+    return None
+
+
 def read_date_column(series: pd.Series, dayfirst: Optional[bool] = None) -> Optional[Tuple[pd.Series, str, bool]]:
     """If a text column holds dates: (dates, status, whether the day/month setting was ignored), else None.
 

@@ -9,7 +9,7 @@ import numpy as np
 import pandas as pd
 import plotly.graph_objects as go
 
-from ..agents.planner import parse_date_column
+from ..agents.planner import date_format_used, parse_date_column
 from ..config import (
     CHART_HIST_BINS,
     CHART_MAX_BARS,
@@ -124,7 +124,7 @@ def _missing_chart(missing: Mapping[str, Any]) -> Optional[Dict[str, Any]]:
         f"({format_pct(top['missing_pct'] + top['placeholder_pct'])})"
     )
     figure = _figure(traces, barmode="stack", xaxis_title="column", yaxis_title="% of rows")
-    return _chart("missing_values", "bar", "Missing values per column", caption, names, figure)
+    return _chart("missing_values", "bar", "Missing values per column", caption, names, figure, check={"type": "missing", "columns": names})
 
 
 def _missing_together_chart(missing: Mapping[str, Any]) -> Optional[Dict[str, Any]]:
@@ -143,7 +143,8 @@ def _missing_together_chart(missing: Mapping[str, Any]) -> Optional[Dict[str, An
     caption = f"strongest: {first['columns'][0]} & {first['columns'][1]}, {first['overlap']:.0%} of rows missing either are missing both"
     shown = [_l(n) for n in names]
     figure = _figure([go.Heatmap(z=grid, x=shown, y=shown, zmin=0, zmax=1, colorscale="Blues")])
-    return _chart("missing_together", "heatmap", "Columns missing in the same rows", caption, names, figure)
+    return _chart("missing_together", "heatmap", "Columns missing in the same rows", caption, names, figure,
+                  check={"type": "missing_together", "columns": names})
 
 
 def _correlation_heatmap(correlation: Mapping[str, Any]) -> Optional[Dict[str, Any]]:
@@ -155,7 +156,8 @@ def _correlation_heatmap(correlation: Mapping[str, Any]) -> Optional[Dict[str, A
     shown = [_l(n) for n in names]
     figure = _figure([go.Heatmap(z=z, x=shown, y=shown, zmin=-1, zmax=1, colorscale="RdBu")])
     caption = f"{len(names)} number columns; blue = rise together, red = one rises as the other falls; blank = too few shared rows"
-    return _chart("heatmap", "heatmap", "Correlation between number columns (Pearson)", caption, names, figure)
+    return _chart("heatmap", "heatmap", "Correlation between number columns (Pearson)", caption, names, figure,
+                  check={"type": "correlation", "columns": names})
 
 
 def _balance_charts(df: pd.DataFrame, target_column: Optional[str], flags: Sequence[ColumnFlag]) -> List[Dict[str, Any]]:
@@ -175,7 +177,8 @@ def _balance_charts(df: pd.DataFrame, target_column: Optional[str], flags: Seque
         smallest = counts.index[-1]
         caption = f"{name}: smallest group '{smallest}': {format_pct(100 * counts.iloc[-1] / total)} ({int(counts.iloc[-1]):,} of {total:,} rows)"
         figure = _figure([go.Bar(x=[str(v) for v in counts.index], y=counts.tolist())], xaxis_title=_l(name), yaxis_title="rows")
-        charts.append(_chart(f"balance_{len(charts) + 1}", "bar", f"Class balance of {_m(name)}", caption, [name], figure))
+        charts.append(_chart(f"balance_{len(charts) + 1}", "bar", f"Class balance of {_m(name)}", caption, [name], figure,
+                             check={"type": "value_counts", "column": name}))
     return charts
 
 
@@ -218,7 +221,8 @@ def _scatter(df: pd.DataFrame, pair: Dict[str, Any], outliers: Mapping[str, Any]
     if flagged.size:
         caption += f"; {flagged.size:,} flagged outlier row(s) marked"
     figure = _figure(traces, xaxis_title=_l(a), yaxis_title=_l(b))
-    return _chart("", "scatter", f"{_l(b)} vs {_m(a)}", caption, [a, b], figure, sampled=sampled)
+    return _chart("", "scatter", f"{_l(b)} vs {_m(a)}", caption, [a, b], figure, sampled=sampled,
+                  check={"type": "scatter", "x": a, "y": b})
 
 
 def _group_averages(df: pd.DataFrame, pair: Dict[str, Any]) -> Dict[str, Any]:
@@ -234,7 +238,8 @@ def _group_averages(df: pd.DataFrame, pair: Dict[str, Any]) -> Dict[str, Any]:
         xaxis_title=_l(group), yaxis_title=f"Average {_m(number)}",
     )
     caption = f"{group} & {number}: {pair['value']:.2f} ({pair['measure'].replace('_', '-')}); {pair['detail']}"
-    return _chart("", "bar", f"Average {_m(number)} per {_m(group)}", caption, [group, number], figure)
+    return _chart("", "bar", f"Average {_m(number)} per {_m(group)}", caption, [group, number], figure,
+                  check={"type": "group_averages", "group": group, "number": number})
 
 
 def _group_shares(df: pd.DataFrame, pair: Dict[str, Any]) -> Dict[str, Any]:
@@ -247,7 +252,8 @@ def _group_shares(df: pd.DataFrame, pair: Dict[str, Any]) -> Dict[str, Any]:
     caption = f"{a} & {b}: {pair['value']:.2f} ({'phi' if pair['measure'] == 'phi' else 'Cramer' + chr(39) + 's V'})"
     if pair.get("detail"):
         caption += f"; {pair['detail']}"
-    return _chart("", "bar", f"{_l(b)} by {_m(a)} (% of rows)", caption, [a, b], figure)
+    return _chart("", "bar", f"{_l(b)} by {_m(a)} (% of rows)", caption, [a, b], figure,
+                  check={"type": "group_shares", "rows": a, "split": b})
 
 
 def _relationship_chart(df: pd.DataFrame, pair: Dict[str, Any], outliers: Mapping[str, Any]) -> Dict[str, Any]:
@@ -308,7 +314,8 @@ def _box_chart(df: pd.DataFrame, column: Dict[str, Any]) -> Dict[str, Any]:
         + (", log scale" if column["log_scale"] else "")
         + (f"; {column['dominant']['share']:.0%} of rows are {format_number(column['dominant']['value'])} and not shown" if column["dominant"] else "")
     )
-    return _chart("", "box", f"Outliers in {_m(name)}", caption, [name], _figure(traces, yaxis_title=_l(name), **layout))
+    check = {"type": "box", "column": name, "without": column["dominant"]["value"] if column["dominant"] else None}
+    return _chart("", "box", f"Outliers in {_m(name)}", caption, [name], _figure(traces, yaxis_title=_l(name), **layout), check=check)
 
 
 # --- time charts ---
@@ -341,7 +348,9 @@ def _time_charts(df: pd.DataFrame, flags: Sequence[ColumnFlag], target_column: O
         caption = f"{name}: {len(present):,} dated rows from {present.min().date()} to {present.max().date()}, counted per {period}"
         when = f"{_l(name)} (per {period})"
         figure = _figure([go.Scatter(x=x, y=counts.tolist(), mode="lines+markers")], xaxis_title=when, yaxis_title="rows")
-        charts.append(_chart("", "line", f"Rows per {period} over {_m(name)}", caption, [name], figure))
+        dates_read = {"column": name, "format": date_format_used(df.iloc[:, position], dayfirst), "dayfirst": bool(dayfirst), "freq": code}
+        charts.append(_chart("", "line", f"Rows per {period} over {_m(name)}", caption, [name], figure,
+                             check={"type": "time_counts", **dates_read}))
 
         # The target over time: its average (numbers) or the share of its less common value (two values)
         if target is not None and target != position:
@@ -349,6 +358,7 @@ def _time_charts(df: pd.DataFrame, flags: Sequence[ColumnFlag], target_column: O
             numbers = _numbers(df.iloc[:, target])
             labels = _labels(df.iloc[:, target])
             value_counts = labels.value_counts()
+            event = None
             if value_counts.size == 2:
                 event = value_counts.index[-1]
                 series = 100 * (labels == event).astype(float).where(labels.notna())
@@ -361,7 +371,9 @@ def _time_charts(df: pd.DataFrame, flags: Sequence[ColumnFlag], target_column: O
             figure = _figure([go.Scatter(x=[d.strftime("%Y-%m-%d") for d in by_period.index], y=by_period.round(6).tolist(), mode="lines+markers")],
                              xaxis_title=when, yaxis_title=what)
             charts.append(_chart("", "line", f"{what} per {period} over {_m(name)}",
-                                 f"{target_name} over {name}, per {period}", [name, target_name], figure))
+                                 f"{target_name} over {name}, per {period}", [name, target_name], figure,
+                                 check={"type": "time_target", **dates_read, "target": target_name,
+                                        "event_count": int(value_counts.iloc[-1]) if event is not None else None}))
     return charts
 
 
@@ -389,7 +401,8 @@ def _distribution_chart(df: pd.DataFrame, position: int, log_scale: bool) -> Opt
         layout = {"xaxis_type": "log"} if log_scale and present.min() > 0 else {}
         caption = f"{name}: {present.size:,} values from {format_number(float(present.min()))} to {format_number(float(present.max()))}, median {format_number(float(np.median(present)))}"
         return _chart("", "histogram", f"Distribution of {_m(name)}", caption, [name],
-                      _figure([trace], xaxis_title=_l(name), yaxis_title="rows", bargap=0, **layout))
+                      _figure([trace], xaxis_title=_l(name), yaxis_title="rows", bargap=0, **layout),
+                      check={"type": "histogram", "column": name, "log": bool(log_scale and present.min() > 0)})
 
     # Few values or text: how often each value appears
     labels = _labels(series)
@@ -402,7 +415,8 @@ def _distribution_chart(df: pd.DataFrame, position: int, log_scale: bool) -> Opt
     counts = pd.concat([counts[~is_other], counts[is_other]])
     caption = f"{name}: {labels.nunique():,} different values; most common '{counts.index[0]}' ({int(counts.iloc[0]):,} rows)"
     figure = _figure([go.Bar(x=[str(v) for v in counts.index], y=counts.tolist())], xaxis_title=_l(name), yaxis_title="rows")
-    return _chart("", "bar", f"Most common values of {_m(name)}", caption, [name], figure)
+    return _chart("", "bar", f"Most common values of {_m(name)}", caption, [name], figure,
+                  check={"type": "value_counts", "column": name})
 
 
 # --- summary ---
