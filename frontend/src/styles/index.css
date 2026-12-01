@@ -313,3 +313,22 @@
     animation: none;
   }
 }
+
+/* Loading placeholders: grey shapes that pulse where the content will appear */
+@keyframes shimmer {
+  0%,
+  100% {
+    opacity: 0.45;
+  }
+  50% {
+    opacity: 0.9;
+  }
+}
+.bone {
+  animation: shimmer 1.4s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .bone {
+    animation: none;
+  }
+}

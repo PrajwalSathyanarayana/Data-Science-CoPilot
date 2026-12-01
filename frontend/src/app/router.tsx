@@ -3,6 +3,7 @@ import { createBrowserRouter } from 'react-router'
 import { PageShell } from '@/components/layout/PageShell'
 import { AnalyzePage } from '@/pages/AnalyzePage'
 import { HomePage } from '@/pages/HomePage'
+import { MyReportsPage } from '@/pages/MyReportsPage'
 import { NotFoundPage } from '@/pages/NotFoundPage'
 import { Placeholder } from '@/pages/Placeholder'
 import { ReportPage } from '@/pages/ReportPage'
@@ -14,7 +15,7 @@ export const routes = [
     children: [
       { path: '/', element: <HomePage /> },
       { path: '/analyze', element: <AnalyzePage /> },
-      { path: '/reports', element: <Placeholder title="My reports" /> },
+      { path: '/reports', element: <MyReportsPage /> },
       { path: '/reports/:reportId', element: <ReportPage /> },
       { path: '/samples/:slug', element: <Placeholder title="Sample report" /> },
       { path: '/account', element: <Placeholder title="Account" /> },
