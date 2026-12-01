@@ -14,6 +14,7 @@ export const routes = [
       { path: '/analyze', element: <Placeholder title="Set up the analysis" /> },
       { path: '/reports', element: <Placeholder title="My reports" /> },
       { path: '/reports/:reportId', element: <Placeholder title="Report" /> },
+      { path: '/samples/:slug', element: <Placeholder title="Sample report" /> },
       { path: '/account', element: <Placeholder title="Account" /> },
       { path: '/signin', element: <Placeholder title="Sign in" /> },
       { path: '/legal', element: <Placeholder title="Privacy and Terms" /> },

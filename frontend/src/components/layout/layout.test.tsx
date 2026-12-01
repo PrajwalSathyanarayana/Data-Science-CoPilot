@@ -37,6 +37,19 @@ describe('the top bar', () => {
     expect(screen.queryByRole('navigation', { name: 'Menu' })).not.toBeInTheDocument()
   })
 
+  it('marks only the page you are on as current', () => {
+    renderAt('/')
+    const main = screen.getByRole('navigation', { name: 'Main' })
+    expect(within(main).getByRole('link', { name: 'Sample reports' })).not.toHaveAttribute('aria-current')
+    expect(within(main).getByRole('link', { name: 'My reports' })).not.toHaveAttribute('aria-current')
+  })
+
+  it('marks My reports as current on its page', () => {
+    renderAt('/reports')
+    const main = screen.getByRole('navigation', { name: 'Main' })
+    expect(within(main).getByRole('link', { name: 'My reports' })).toHaveAttribute('aria-current', 'page')
+  })
+
   it('offers a way to skip straight to the content', () => {
     renderAt('/')
     expect(screen.getByRole('link', { name: 'Skip to content' })).toHaveAttribute('href', '#main')

@@ -25,11 +25,13 @@ export function Header() {
           <Logo />
         </Link>
         <nav aria-label="Main" className="hidden flex-wrap gap-1.5 sm:flex">
-          {LINKS.map((l) => (
-            <NavLink key={l.to} to={l.to} className={linkClass} end>
-              {l.label}
-            </NavLink>
-          ))}
+          {/* A jump to the home page's samples section, so never shown as the current page */}
+          <Link to="/#samples" className={linkClass({ isActive: false })}>
+            Sample reports
+          </Link>
+          <NavLink to="/reports" className={linkClass} end>
+            My reports
+          </NavLink>
         </nav>
         <div className="ml-auto flex items-center gap-2">
           <ThemeToggle />
