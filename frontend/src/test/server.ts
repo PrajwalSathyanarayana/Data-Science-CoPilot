@@ -1,6 +1,8 @@
 import { http, HttpResponse } from 'msw'
 import { setupServer } from 'msw/node'
 
+import type { FilePreview } from '@/api/schemas'
+
 // A stand-in for the Strata API in tests. Each test adds the answers it needs with server.use(...); by default
 // the site has no banner.
 export const server = setupServer(
@@ -8,7 +10,7 @@ export const server = setupServer(
 )
 
 // A real file check's answer for weather_ddmm.csv (from POST /api/preview)
-export const WEATHER_PREVIEW = {
+export const WEATHER_PREVIEW: FilePreview = {
   preview_id: '190237f399c54795bf8e798a37286f0f',
   dataset_name: 'weather_ddmm.csv',
   rows: 340,
