@@ -11,6 +11,8 @@ from backend.agents.hypothesis_checks import check_caution, check_hypothesis, ch
 from backend.agents.model_choices import available_models, display_name, model_kind
 from backend.agents.model_readiness import assess_readiness
 from backend.agents.orchestrator import run_analysis
+from backend.models.hypothesis import HypothesisResult
+from backend.models.public_report import public_report
 from backend.utils.file_handler import load_file
 from tests.llm_fakes import ScriptedClient, answer, make_response
 
@@ -236,6 +238,26 @@ def test_counts_are_limits_and_repeated_models_kept_once(shop):
     result, _ = suggest(run, df, answer(**many), hypotheses=1, models=3)
     assert len(result.hypotheses) == 1 and [m.class_name for m in result.models] == ["LogisticRegression"]
     assert result.stats.over_limit == 1
+
+
+def test_the_numbers_asked_for_are_kept_for_the_report(shop):
+    # Asked for up to 7 and 5; the AI wrote 2 hypotheses and 2 models, so the page says "2 of the up to 7"
+    run, df, _, fact = shop
+    result, _ = suggest(run, df, answer(**good(fact)), hypotheses=7, models=5)
+    assert (len(result.hypotheses), result.hypotheses_asked) == (2, 7)
+    assert (len(result.models), result.models_asked) == (2, 5)
+    run.suggestions = result
+    shown = public_report(run).suggestions
+    assert (shown.hypotheses_asked, shown.models_asked) == (7, 5)
+
+
+def test_reports_saved_before_the_counts_still_load(shop):
+    run, df, _, fact = shop
+    result, _ = suggest(run, df, answer(**good(fact)))
+    saved = result.model_dump(mode="json")
+    del saved["hypotheses_asked"], saved["models_asked"]
+    old = HypothesisResult.model_validate(saved)
+    assert (old.hypotheses_asked, old.models_asked) == (None, None)
 
 
 def test_judged_not_ready_means_no_models_and_a_reason(shop):

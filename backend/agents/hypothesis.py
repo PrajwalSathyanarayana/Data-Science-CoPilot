@@ -227,6 +227,8 @@ def generate_suggestions(
         section="groups" if run.plan.target_column is None else "models",
         readiness=readiness,
         choose_target_hint=run.plan.target_column is None,
+        hypotheses_asked=hypothesis_count,
+        models_asked=model_count,
     )
     message, sheet = build_suggestion_context(
         run, columns, readiness, readiness_facts, kind, choices, hypothesis_count, model_count,

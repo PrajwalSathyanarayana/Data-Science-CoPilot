@@ -71,6 +71,8 @@ class PublicSuggestions(BaseModel):
     models: List[PublicModel] = Field(default_factory=list)
     readiness: PublicReadiness
     choose_target_hint: bool = False
+    hypotheses_asked: Optional[int] = None  # the upper limits the person chose; None on older reports
+    models_asked: Optional[int] = None
 
 
 class PublicReport(BaseModel):
@@ -138,5 +140,7 @@ def public_report(run: AnalysisRun) -> PublicReport:
             readiness=PublicReadiness(level=suggestions.readiness.level, reasons=list(suggestions.readiness.reasons),
                                       cautions=list(suggestions.readiness.cautions)),
             choose_target_hint=suggestions.choose_target_hint,
+            hypotheses_asked=suggestions.hypotheses_asked,
+            models_asked=suggestions.models_asked,
         )
     return report

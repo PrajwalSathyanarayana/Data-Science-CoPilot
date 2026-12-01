@@ -251,6 +251,7 @@ class JobRunner:
             run.suggestions = HypothesisResult(
                 hypotheses_source="fallback", models_source="fallback",
                 fallback_reason="the suggestion step failed unexpectedly",
+                hypotheses_asked=config.hypothesis_count, models_asked=config.model_rec_count,
             )
         run.step_timings_ms["suggestions"] = round((time.perf_counter() - started) * 1000)
 

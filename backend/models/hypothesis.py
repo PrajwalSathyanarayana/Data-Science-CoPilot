@@ -86,5 +86,9 @@ class HypothesisResult(BaseModel):
     models: List[ModelSuggestion] = Field(default_factory=list)
     readiness: Readiness = Field(default_factory=Readiness)
     choose_target_hint: bool = False  # "Choose a column to predict and re-run to get model suggestions"
+    # How many the person asked for: upper limits, so the page can say "2 of the up to 5 you asked for".
+    # None on reports saved before these were recorded
+    hypotheses_asked: Optional[int] = Field(default=None, ge=1)
+    models_asked: Optional[int] = Field(default=None, ge=1)
     llm_calls: List[LLMResponse] = Field(default_factory=list)
     stats: HypothesisStats = Field(default_factory=HypothesisStats)
