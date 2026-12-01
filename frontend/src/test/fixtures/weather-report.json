@@ -1,0 +1,1135 @@
+{
+  "rows": 340,
+  "columns": 5,
+  "plan": {
+    "target_column": "storm_warning",
+    "problem_type": "classification",
+    "chosen_by": "strata",
+    "focus_columns": [
+      "storm_warning",
+      "rainfall_mm",
+      "temp_c",
+      "observed_on",
+      "station"
+    ],
+    "rationale": "This looks like daily weather records from two stations, and storm_warning is the most useful thing to predict from rainfall, temperature, station and date. Only 14 of 340 rows are 'yes', so the analysis should handle class imbalance and judge models with recall-focused metrics. rainfall_mm has a long right tail and likely drives warnings. observed_on should become date features, and its day-first format needs checking.",
+    "flags": [
+      {
+        "kind": "class_imbalance",
+        "column": "storm_warning",
+        "detail": "possible target: minority class 'yes' is 4.1% of rows (14 of 340)"
+      },
+      {
+        "kind": "skewed_distribution",
+        "column": "rainfall_mm",
+        "detail": "long right tail (skew 3.69): mean 4.59 vs median 1.00, range 1.00 to 50.00"
+      },
+      {
+        "kind": "date_column",
+        "column": "observed_on",
+        "detail": "text column where 100% of values parse as dates, ranging from 2022-01-01 to 2022-12-06"
+      }
+    ],
+    "column_labels": {}
+  },
+  "findings_kind": "insights",
+  "insights": [
+    {
+      "number": 1,
+      "category": "target_and_modelling",
+      "category_label": "Target and modelling",
+      "headline": "Storm warnings are rare: only 14 of the 340 days had one, so a model could look accurate while missing nearly every storm.",
+      "detail": "Class imbalance in storm_warning: minority class 'yes' is 4.1% of rows (14 of 340), majority 'no' has 326 rows. Use stratified splits, class weights or resampling, and judge models by recall, precision-recall AUC or F-score on 'yes' rather than accuracy.",
+      "charts": [
+        "balance_1",
+        "dist_1",
+        "time_2"
+      ],
+      "key_finding": true
+    },
+    {
+      "number": 2,
+      "category": "relationships",
+      "category_label": "Relationships",
+      "headline": "None of the measured columns, including rainfall, line up strongly with storm warnings, so warnings are hard to predict from them alone.",
+      "detail": "All 3 measured columns (rainfall_mm, temp_c, station) relate to storm_warning below 0.3 on the tool's association scale. This goes against the planner's expectation that rainfall drives warnings. Non-linear effects, thresholds or date-based features may still help. A model is unlikely to be strong without extra features.",
+      "charts": [
+        "req_1"
+      ],
+      "key_finding": true
+    },
+    {
+      "number": 3,
+      "category": "unusual_values",
+      "category_label": "Unusual values",
+      "headline": "Most days record exactly 1 mm of rain, the lowest rainfall value, with the wettest day reaching 50.00 mm.",
+      "detail": "rainfall_mm is right-skewed (skew 3.69): mean 4.59 vs median 1.00, range 1.00 to 50.00. 59% of values equal 1, which is also the minimum. That suggests a floor or placeholder for dry days rather than real readings. The other 140 values show no box-plot outliers on the log scale. Consider a log transform or a dry/wet flag.",
+      "charts": [
+        "dist_4"
+      ],
+      "key_finding": true
+    },
+    {
+      "number": 4,
+      "category": "over_time",
+      "category_label": "Over time",
+      "headline": "Every row has a different date across one year, so the two stations never report on the same day.",
+      "detail": "observed_on is stored as text, but 100% of values parse as dates, from 2022-01-01 to 2022-12-06, with 340 unique values. It should be converted to a date and split into features such as month or season. The planner flagged a possible day-first format, which needs checking before parsing.",
+      "charts": [
+        "time_1",
+        "time_2"
+      ],
+      "key_finding": false
+    },
+    {
+      "number": 5,
+      "category": "relationships",
+      "category_label": "Relationships",
+      "headline": "Rainfall and temperature show no strong link to each other.",
+      "detail": "No pair among the measured columns reaches 0.3 or more. temp_c ranges from -20 to 20 (mean -0.5118, median -1) with no box-plot outliers (0 of 2 columns flagged). Both columns can enter a model without collinearity concerns.",
+      "charts": [
+        "heatmap",
+        "dist_3"
+      ],
+      "key_finding": false
+    },
+    {
+      "number": 6,
+      "category": "data_quality",
+      "category_label": "Data quality",
+      "headline": "The file is complete, with no blanks, and the days are split evenly between the two stations.",
+      "detail": "No missing values in any of the 5 columns across 340 rows. station has 2 unique values, and the most common has 170 rows, so the split is balanced. No imputation is needed, and station can be used as a simple binary feature.",
+      "charts": [
+        "dist_2"
+      ],
+      "key_finding": false
+    }
+  ],
+  "findings": [],
+  "show_note": false,
+  "charts": [
+    {
+      "id": "heatmap",
+      "kind": "heatmap",
+      "title": "Correlation heatmap of 2 number columns (Pearson)",
+      "caption": "2 number columns; blue = rise together, red = one rises as the other falls; blank = too few shared rows",
+      "columns": [
+        "temp_c",
+        "rainfall_mm"
+      ],
+      "figure": {
+        "data": [
+          {
+            "colorscale": [
+              [
+                0.0,
+                "rgb(103,0,31)"
+              ],
+              [
+                0.1,
+                "rgb(178,24,43)"
+              ],
+              [
+                0.2,
+                "rgb(214,96,77)"
+              ],
+              [
+                0.3,
+                "rgb(244,165,130)"
+              ],
+              [
+                0.4,
+                "rgb(253,219,199)"
+              ],
+              [
+                0.5,
+                "rgb(247,247,247)"
+              ],
+              [
+                0.6,
+                "rgb(209,229,240)"
+              ],
+              [
+                0.7,
+                "rgb(146,197,222)"
+              ],
+              [
+                0.8,
+                "rgb(67,147,195)"
+              ],
+              [
+                0.9,
+                "rgb(33,102,172)"
+              ],
+              [
+                1.0,
+                "rgb(5,48,97)"
+              ]
+            ],
+            "x": [
+              "temp_c",
+              "rainfall_mm"
+            ],
+            "y": [
+              "temp_c",
+              "rainfall_mm"
+            ],
+            "z": [
+              [
+                1.0,
+                -0.2026
+              ],
+              [
+                -0.2026,
+                1.0
+              ]
+            ],
+            "zmax": 1,
+            "zmin": -1,
+            "type": "heatmap"
+          }
+        ],
+        "layout": {
+          "template": {
+            "data": {
+              "scatter": [
+                {
+                  "type": "scatter"
+                }
+              ]
+            }
+          },
+          "title": {
+            "text": "Correlation between number columns (Pearson)"
+          },
+          "xaxis": {
+            "automargin": true
+          },
+          "yaxis": {
+            "automargin": true
+          }
+        }
+      }
+    },
+    {
+      "id": "balance_1",
+      "kind": "bar",
+      "title": "Class balance of storm_warning",
+      "caption": "smallest group 'yes': 4.1% (14 of 340 rows)",
+      "columns": [
+        "storm_warning"
+      ],
+      "figure": {
+        "data": [
+          {
+            "x": [
+              "no",
+              "yes"
+            ],
+            "y": [
+              326,
+              14
+            ],
+            "type": "bar"
+          }
+        ],
+        "layout": {
+          "template": {
+            "data": {
+              "scatter": [
+                {
+                  "type": "scatter"
+                }
+              ]
+            }
+          },
+          "title": {
+            "text": "Class balance of storm_warning"
+          },
+          "yaxis": {
+            "title": {
+              "text": "rows"
+            },
+            "automargin": true
+          },
+          "xaxis": {
+            "automargin": true
+          }
+        }
+      }
+    },
+    {
+      "id": "time_1",
+      "kind": "line",
+      "title": "Rows per week over observed_on",
+      "caption": "340 dated rows from 2022-01-01 to 2022-12-06, counted per week",
+      "columns": [
+        "observed_on"
+      ],
+      "figure": {
+        "data": [
+          {
+            "mode": "lines+markers",
+            "x": [
+              "2022-01-02",
+              "2022-01-09",
+              "2022-01-16",
+              "2022-01-23",
+              "2022-01-30",
+              "2022-02-06",
+              "2022-02-13",
+              "2022-02-20",
+              "2022-02-27",
+              "2022-03-06",
+              "2022-03-13",
+              "2022-03-20",
+              "2022-03-27",
+              "2022-04-03",
+              "2022-04-10",
+              "2022-04-17",
+              "2022-04-24",
+              "2022-05-01",
+              "2022-05-08",
+              "2022-05-15",
+              "2022-05-22",
+              "2022-05-29",
+              "2022-06-05",
+              "2022-06-12",
+              "2022-06-19",
+              "2022-06-26",
+              "2022-07-03",
+              "2022-07-10",
+              "2022-07-17",
+              "2022-07-24",
+              "2022-07-31",
+              "2022-08-07",
+              "2022-08-14",
+              "2022-08-21",
+              "2022-08-28",
+              "2022-09-04",
+              "2022-09-11",
+              "2022-09-18",
+              "2022-09-25",
+              "2022-10-02",
+              "2022-10-09",
+              "2022-10-16",
+              "2022-10-23",
+              "2022-10-30",
+              "2022-11-06",
+              "2022-11-13",
+              "2022-11-20",
+              "2022-11-27",
+              "2022-12-04",
+              "2022-12-11"
+            ],
+            "y": [
+              2,
+              7,
+              7,
+              7,
+              7,
+              7,
+              7,
+              7,
+              7,
+              7,
+              7,
+              7,
+              7,
+              7,
+              7,
+              7,
+              7,
+              7,
+              7,
+              7,
+              7,
+              7,
+              7,
+              7,
+              7,
+              7,
+              7,
+              7,
+              7,
+              7,
+              7,
+              7,
+              7,
+              7,
+              7,
+              7,
+              7,
+              7,
+              7,
+              7,
+              7,
+              7,
+              7,
+              7,
+              7,
+              7,
+              7,
+              7,
+              7,
+              2
+            ],
+            "type": "scatter"
+          }
+        ],
+        "layout": {
+          "template": {
+            "data": {
+              "scatter": [
+                {
+                  "type": "scatter"
+                }
+              ]
+            }
+          },
+          "title": {
+            "text": "Rows per week (observed_on)"
+          },
+          "yaxis": {
+            "title": {
+              "text": "rows"
+            },
+            "automargin": true
+          },
+          "xaxis": {
+            "automargin": true
+          }
+        }
+      }
+    },
+    {
+      "id": "time_2",
+      "kind": "line",
+      "title": "% of rows where storm_warning is 'yes' per week over observed_on",
+      "caption": "target over time, per week",
+      "columns": [
+        "observed_on",
+        "storm_warning"
+      ],
+      "figure": {
+        "data": [
+          {
+            "mode": "lines+markers",
+            "x": [
+              "2022-01-02",
+              "2022-01-09",
+              "2022-01-16",
+              "2022-01-23",
+              "2022-01-30",
+              "2022-02-06",
+              "2022-02-13",
+              "2022-02-20",
+              "2022-02-27",
+              "2022-03-06",
+              "2022-03-13",
+              "2022-03-20",
+              "2022-03-27",
+              "2022-04-03",
+              "2022-04-10",
+              "2022-04-17",
+              "2022-04-24",
+              "2022-05-01",
+              "2022-05-08",
+              "2022-05-15",
+              "2022-05-22",
+              "2022-05-29",
+              "2022-06-05",
+              "2022-06-12",
+              "2022-06-19",
+              "2022-06-26",
+              "2022-07-03",
+              "2022-07-10",
+              "2022-07-17",
+              "2022-07-24",
+              "2022-07-31",
+              "2022-08-07",
+              "2022-08-14",
+              "2022-08-21",
+              "2022-08-28",
+              "2022-09-04",
+              "2022-09-11",
+              "2022-09-18",
+              "2022-09-25",
+              "2022-10-02",
+              "2022-10-09",
+              "2022-10-16",
+              "2022-10-23",
+              "2022-10-30",
+              "2022-11-06",
+              "2022-11-13",
+              "2022-11-20",
+              "2022-11-27",
+              "2022-12-04",
+              "2022-12-11"
+            ],
+            "y": [
+              100.0,
+              100.0,
+              71.428571,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "type": "scatter"
+          }
+        ],
+        "layout": {
+          "template": {
+            "data": {
+              "scatter": [
+                {
+                  "type": "scatter"
+                }
+              ]
+            }
+          },
+          "title": {
+            "text": "% of rows where storm_warning is 'yes' per week"
+          },
+          "yaxis": {
+            "title": {
+              "text": "% of rows where storm_warning is 'yes'"
+            },
+            "automargin": true
+          },
+          "xaxis": {
+            "automargin": true
+          }
+        }
+      }
+    },
+    {
+      "id": "dist_1",
+      "kind": "bar",
+      "title": "Most common values of storm_warning",
+      "caption": "2 different values; most common 'no' (326 rows)",
+      "columns": [
+        "storm_warning"
+      ],
+      "figure": {
+        "data": [
+          {
+            "x": [
+              "no",
+              "yes"
+            ],
+            "y": [
+              326,
+              14
+            ],
+            "type": "bar"
+          }
+        ],
+        "layout": {
+          "template": {
+            "data": {
+              "scatter": [
+                {
+                  "type": "scatter"
+                }
+              ]
+            }
+          },
+          "title": {
+            "text": "Most common values of storm_warning"
+          },
+          "yaxis": {
+            "title": {
+              "text": "rows"
+            },
+            "automargin": true
+          },
+          "xaxis": {
+            "automargin": true
+          }
+        }
+      }
+    },
+    {
+      "id": "dist_2",
+      "kind": "bar",
+      "title": "Most common values of station",
+      "caption": "2 different values; most common 'EDM-01' (170 rows)",
+      "columns": [
+        "station"
+      ],
+      "figure": {
+        "data": [
+          {
+            "x": [
+              "EDM-01",
+              "EDM-02"
+            ],
+            "y": [
+              170,
+              170
+            ],
+            "type": "bar"
+          }
+        ],
+        "layout": {
+          "template": {
+            "data": {
+              "scatter": [
+                {
+                  "type": "scatter"
+                }
+              ]
+            }
+          },
+          "title": {
+            "text": "Most common values of station"
+          },
+          "yaxis": {
+            "title": {
+              "text": "rows"
+            },
+            "automargin": true
+          },
+          "xaxis": {
+            "automargin": true
+          }
+        }
+      }
+    },
+    {
+      "id": "dist_3",
+      "kind": "histogram",
+      "title": "Distribution of temp_c",
+      "caption": "340 values from -20 to 20, median -1",
+      "columns": [
+        "temp_c"
+      ],
+      "figure": {
+        "data": [
+          {
+            "customdata": [
+              [
+                -20.0,
+                -19.0
+              ],
+              [
+                -19.0,
+                -18.0
+              ],
+              [
+                -18.0,
+                -17.0
+              ],
+              [
+                -17.0,
+                -16.0
+              ],
+              [
+                -16.0,
+                -15.0
+              ],
+              [
+                -15.0,
+                -14.0
+              ],
+              [
+                -14.0,
+                -13.0
+              ],
+              [
+                -13.0,
+                -12.0
+              ],
+              [
+                -12.0,
+                -11.0
+              ],
+              [
+                -11.0,
+                -10.0
+              ],
+              [
+                -10.0,
+                -9.0
+              ],
+              [
+                -9.0,
+                -8.0
+              ],
+              [
+                -8.0,
+                -7.0
+              ],
+              [
+                -7.0,
+                -6.0
+              ],
+              [
+                -6.0,
+                -5.0
+              ],
+              [
+                -5.0,
+                -4.0
+              ],
+              [
+                -4.0,
+                -3.0
+              ],
+              [
+                -3.0,
+                -2.0
+              ],
+              [
+                -2.0,
+                -1.0
+              ],
+              [
+                -1.0,
+                0.0
+              ],
+              [
+                0.0,
+                1.0
+              ],
+              [
+                1.0,
+                2.0
+              ],
+              [
+                2.0,
+                3.0
+              ],
+              [
+                3.0,
+                4.0
+              ],
+              [
+                4.0,
+                5.0
+              ],
+              [
+                5.0,
+                6.0
+              ],
+              [
+                6.0,
+                7.0
+              ],
+              [
+                7.0,
+                8.0
+              ],
+              [
+                8.0,
+                9.0
+              ],
+              [
+                9.0,
+                10.0
+              ],
+              [
+                10.0,
+                11.0
+              ],
+              [
+                11.0,
+                12.0
+              ],
+              [
+                12.0,
+                13.0
+              ],
+              [
+                13.0,
+                14.0
+              ],
+              [
+                14.0,
+                15.0
+              ],
+              [
+                15.0,
+                16.0
+              ],
+              [
+                16.0,
+                17.0
+              ],
+              [
+                17.0,
+                18.0
+              ],
+              [
+                18.0,
+                19.0
+              ],
+              [
+                19.0,
+                20.0
+              ]
+            ],
+            "hovertemplate": "%{customdata[0]} to %{customdata[1]}: %{y} rows<extra></extra>",
+            "width": [
+              1.0,
+              1.0,
+              1.0,
+              1.0,
+              1.0,
+              1.0,
+              1.0,
+              1.0,
+              1.0,
+              1.0,
+              1.0,
+              1.0,
+              1.0,
+              1.0,
+              1.0,
+              1.0,
+              1.0,
+              1.0,
+              1.0,
+              1.0,
+              1.0,
+              1.0,
+              1.0,
+              1.0,
+              1.0,
+              1.0,
+              1.0,
+              1.0,
+              1.0,
+              1.0,
+              1.0,
+              1.0,
+              1.0,
+              1.0,
+              1.0,
+              1.0,
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "x": [
+              -19.5,
+              -18.5,
+              -17.5,
+              -16.5,
+              -15.5,
+              -14.5,
+              -13.5,
+              -12.5,
+              -11.5,
+              -10.5,
+              -9.5,
+              -8.5,
+              -7.5,
+              -6.5,
+              -5.5,
+              -4.5,
+              -3.5,
+              -2.5,
+              -1.5,
+              -0.5,
+              0.5,
+              1.5,
+              2.5,
+              3.5,
+              4.5,
+              5.5,
+              6.5,
+              7.5,
+              8.5,
+              9.5,
+              10.5,
+              11.5,
+              12.5,
+              13.5,
+              14.5,
+              15.5,
+              16.5,
+              17.5,
+              18.5,
+              19.5
+            ],
+            "y": [
+              9,
+              9,
+              9,
+              9,
+              9,
+              9,
+              9,
+              9,
+              9,
+              9,
+              9,
+              9,
+              8,
+              8,
+              8,
+              8,
+              8,
+              8,
+              8,
+              8,
+              8,
+              8,
+              8,
+              8,
+              8,
+              8,
+              8,
+              8,
+              8,
+              8,
+              8,
+              8,
+              8,
+              8,
+              8,
+              8,
+              8,
+              8,
+              8,
+              16
+            ],
+            "type": "bar"
+          }
+        ],
+        "layout": {
+          "template": {
+            "data": {
+              "scatter": [
+                {
+                  "type": "scatter"
+                }
+              ]
+            }
+          },
+          "title": {
+            "text": "Distribution of temp_c"
+          },
+          "yaxis": {
+            "title": {
+              "text": "rows"
+            },
+            "automargin": true
+          },
+          "bargap": 0,
+          "xaxis": {
+            "automargin": true
+          }
+        }
+      }
+    },
+    {
+      "id": "dist_4",
+      "kind": "bar",
+      "title": "Most common values of rainfall_mm",
+      "caption": "4 different values; most common '1' (200 rows)",
+      "columns": [
+        "rainfall_mm"
+      ],
+      "figure": {
+        "data": [
+          {
+            "x": [
+              "1",
+              "2",
+              "5",
+              "50"
+            ],
+            "y": [
+              200,
+              80,
+              40,
+              20
+            ],
+            "type": "bar"
+          }
+        ],
+        "layout": {
+          "template": {
+            "data": {
+              "scatter": [
+                {
+                  "type": "scatter"
+                }
+              ]
+            }
+          },
+          "title": {
+            "text": "Most common values of rainfall_mm"
+          },
+          "yaxis": {
+            "title": {
+              "text": "rows"
+            },
+            "automargin": true
+          },
+          "xaxis": {
+            "automargin": true
+          }
+        }
+      }
+    },
+    {
+      "id": "req_1",
+      "kind": "bar",
+      "title": "Average rainfall_mm per storm_warning",
+      "caption": "-0.07 (point-biserial); rainfall_mm is higher when storm_warning is 'no'",
+      "columns": [
+        "storm_warning",
+        "rainfall_mm"
+      ],
+      "figure": {
+        "data": [
+          {
+            "customdata": [
+              326,
+              14
+            ],
+            "hovertemplate": "%{x}: average %{y} (%{customdata} rows)<extra></extra>",
+            "x": [
+              "no",
+              "yes"
+            ],
+            "y": [
+              4.742331,
+              1.0
+            ],
+            "type": "bar"
+          }
+        ],
+        "layout": {
+          "template": {
+            "data": {
+              "scatter": [
+                {
+                  "type": "scatter"
+                }
+              ]
+            }
+          },
+          "title": {
+            "text": "Average rainfall_mm per storm_warning"
+          },
+          "xaxis": {
+            "title": {
+              "text": "storm_warning"
+            },
+            "automargin": true
+          },
+          "yaxis": {
+            "title": {
+              "text": "average rainfall_mm"
+            },
+            "automargin": true
+          }
+        }
+      }
+    }
+  ],
+  "suggestions": {
+    "section": "models",
+    "hypotheses": [
+      {
+        "number": 1,
+        "statement": "Storm warnings may be more common on wet days than on days logged at the lowest rainfall value.",
+        "how_to_check": "Split rainfall_mm into days equal to the floor value 1 and days above it. Compare the share of storm_warning 'yes' in each group. With only 14 'yes' rows, use Fisher's exact test rather than a chi-square test."
+      },
+      {
+        "number": 2,
+        "statement": "Storm warnings may cluster in certain months or seasons of the year.",
+        "how_to_check": "First confirm whether observed_on is day-first, then parse it as a date and derive month and season. Compare the share of storm_warning 'yes' across seasons with Fisher's exact test or a permutation test. Expect very small counts per month, so seasons are safer."
+      },
+      {
+        "number": 3,
+        "statement": "Warnings may need wet and warm conditions together, a pattern that each column alone would not show.",
+        "how_to_check": "Make four groups: rainfall_mm at the floor 1 or above it, crossed with temp_c at or below the median -1 or above it. Compare the share of storm_warning 'yes' in each group. Repeat within each station to see whether the pattern holds at both."
+      }
+    ],
+    "models": [
+      {
+        "number": 1,
+        "display_name": "Dummy",
+        "class_name": "DummyClassifier",
+        "why": "Use it as the baseline. With only 14 'yes' rows out of 340, always predicting 'no' looks accurate but catches no storms. Any real model must beat it on recall and precision-recall AUC for 'yes', not on accuracy."
+      },
+      {
+        "number": 2,
+        "display_name": "Logistic regression",
+        "class_name": "LogisticRegression",
+        "why": "A simple, readable model suits weak signals and few positives. Use class_weight balanced and scale temp_c. Use log rainfall_mm plus a wet/dry flag, a binary station, and season derived from observed_on. Judge it with repeated stratified cross-validation on recall, F-score and precision-recall AUC for 'yes'."
+      },
+      {
+        "number": 3,
+        "display_name": "Random forest",
+        "class_name": "RandomForestClassifier",
+        "why": "It can pick up thresholds and interactions, such as wet and warm days, that the weak overall links may hide. Use class_weight balanced_subsample, shallow trees and large minimum leaf sizes to avoid memorising the few 'yes' rows. Use the same features and metrics as the logistic model, and compare both against the baseline."
+      }
+    ],
+    "readiness": {
+      "level": "cautions",
+      "reasons": [],
+      "cautions": [
+        "Only 14 'yes' rows exist, so test results will vary a lot; use repeated stratified cross-validation.",
+        "No input relates strongly to storm_warning, so expect a weak model unless date-based features help.",
+        "Rows span one year in date order; confirm the date format and consider a time-based check for drift."
+      ]
+    },
+    "choose_target_hint": false,
+    "hypotheses_asked": null,
+    "models_asked": null
+  },
+  "loading_notes": [],
+  "pdf_available": true
+}

@@ -1,0 +1,6582 @@
+{
+  "rows": 300,
+  "columns": 18,
+  "plan": {
+    "target_column": "returned",
+    "problem_type": "classification",
+    "chosen_by": "strata",
+    "focus_columns": [
+      "returned",
+      "refund_issued",
+      "order_value",
+      "delivery_days",
+      "rating",
+      "customer_segment",
+      "basket_items",
+      "support_calls"
+    ],
+    "rationale": "Whether an order was returned is the most useful outcome to predict, and order value, delivery time, rating and customer segment are likely drivers. Refund issued has the same split as returned and may restate it, so it should be checked for leakage before modelling. Order value in CAD looks like a converted copy of order value. Basket items and support calls have extreme outliers, loyalty points is mostly missing, gift wrap never varies, and a rating maximum of 6 may be outside the expected scale.",
+    "flags": [
+      {
+        "kind": "skewed_distribution",
+        "column": "basket_items",
+        "detail": "long right tail (skew 16.49): mean 4.48 vs median 4.00, range 1.00 to 200.00"
+      },
+      {
+        "kind": "skewed_distribution",
+        "column": "support_calls",
+        "detail": "long right tail (skew 13.50): mean 2.22 vs median 2.00, range 0.00 to 60.00"
+      },
+      {
+        "kind": "date_column",
+        "column": "order_date",
+        "detail": "text column where 100% of values parse as dates, ranging from 2024-01-01 to 2024-10-26"
+      }
+    ],
+    "column_labels": {
+      "order_id": "Order ID",
+      "order_date": "Order date",
+      "region": "Region",
+      "order_value": "Order value",
+      "order_value_cad": "Order value (CAD)",
+      "delivery_days": "Delivery time (days)",
+      "rating": "Customer rating",
+      "returned": "Order returned",
+      "refund_issued": "Refund issued",
+      "customer_segment": "Customer segment",
+      "payment_method": "Payment method",
+      "outdoor_temp_c": "Outdoor temperature (°C)",
+      "shipping_cost": "Shipping cost",
+      "basket_items": "Items in basket",
+      "support_calls": "Support calls",
+      "loyalty_points": "Loyalty points",
+      "notes": "Order notes",
+      "gift_wrap": "Gift wrap"
+    }
+  },
+  "findings_kind": "insights",
+  "insights": [
+    {
+      "number": 1,
+      "category": "data_quality",
+      "category_label": "Data quality",
+      "headline": "Whether a refund was issued matches whether the order was returned exactly, so it restates the outcome rather than predicting it.",
+      "detail": "returned and refund_issued have phi 1.00, and both have 'no' on 216 rows. refund_issued also mirrors the target's links with delivery_days (point-biserial 0.58) and rating (-0.42). This is possible target leakage. Exclude refund_issued from any model unless it is known before the return outcome.",
+      "charts": [
+        "rel_2",
+        "rel_10",
+        "rel_11"
+      ],
+      "key_finding": true
+    },
+    {
+      "number": 2,
+      "category": "target_and_modelling",
+      "category_label": "Target and modelling",
+      "headline": "Orders that take longer to arrive are more often returned.",
+      "detail": "delivery_days has the strongest link with the target returned (point-biserial 0.58). Delivery time is higher when returned is 'yes'. It ranges from 1 to 9 days with median 5, which makes it the leading candidate feature.",
+      "charts": [
+        "rel_3",
+        "dist_3"
+      ],
+      "key_finding": true
+    },
+    {
+      "number": 3,
+      "category": "target_and_modelling",
+      "category_label": "Target and modelling",
+      "headline": "Returned orders tend to come with lower customer ratings.",
+      "detail": "rating vs returned: point-biserial -0.42. Rating is higher when returned is 'no'. It is the second strongest link with the target, and 9 other columns relate to returned more weakly (below 0.3).",
+      "charts": [
+        "rel_4"
+      ],
+      "key_finding": true
+    },
+    {
+      "number": 4,
+      "category": "relationships",
+      "category_label": "Relationships",
+      "headline": "The longer an order takes to arrive, the lower the customer tends to rate it.",
+      "detail": "delivery_days & rating: Pearson -0.72, Spearman -0.72, a consistent inverse link. Both relate to returned, so they partly overlap as predictors. Watch for shared information when modelling.",
+      "charts": [
+        "rel_9"
+      ],
+      "key_finding": false
+    },
+    {
+      "number": 5,
+      "category": "data_quality",
+      "category_label": "Data quality",
+      "headline": "Order value in CAD is just a converted copy of order value and adds no new information.",
+      "detail": "order_value & order_value_cad: Pearson 1.00, Spearman 1.00, a near-duplicate. Its region pattern repeats the original exactly (eta 0.85, north 160, south 50.99). Keep only one of the two columns.",
+      "charts": [
+        "rel_1",
+        "rel_7",
+        "dist_10"
+      ],
+      "key_finding": false
+    },
+    {
+      "number": 6,
+      "category": "relationships",
+      "category_label": "Relationships",
+      "headline": "Orders from the north are worth far more on average than orders from the south.",
+      "detail": "region vs order_value: eta 0.85. The average is highest for 'north' (116.8) and lowest for 'south' (37.22). Region explains most of the variation in order value across 4 regions.",
+      "charts": [
+        "rel_6",
+        "dist_9"
+      ],
+      "key_finding": false
+    },
+    {
+      "number": 7,
+      "category": "unusual_values",
+      "category_label": "Unusual values",
+      "headline": "A few extreme values may make basket size and support calls look more closely linked than they are",
+      "detail": "The basket_items max is 200 (normal range 1 to 12, skew 16.49). The support_calls max is 60 (normal range 0 to 6, skew 13.50). Pearson is 0.91 but Spearman only 0.11, so the link rests on the extreme values. Check these rows for entry errors.",
+      "charts": [
+        "rel_5",
+        "box_1",
+        "box_2"
+      ],
+      "key_finding": false
+    },
+    {
+      "number": 8,
+      "category": "data_quality",
+      "category_label": "Data quality",
+      "headline": "Loyalty points are missing for almost every order, so only a few rows are complete.",
+      "detail": "loyalty_points is missing on 280 rows (93.3%). Because of this, only 18 of 300 rows (6.0%) are complete. The column is too sparse to use as a feature; consider dropping it.",
+      "charts": [
+        "missing_values",
+        "dist_14"
+      ],
+      "key_finding": false
+    },
+    {
+      "number": 9,
+      "category": "data_quality",
+      "category_label": "Data quality",
+      "headline": "Some customer ratings go up to 6, which may be above the rating scale, and a few ratings are missing.",
+      "detail": "rating ranges from 1.4 to 6 (mean 3.715, median 3.7). A maximum of 6 is likely outside a typical five-point scale. There are also 6 missing values (2.0%). Validate or cap out-of-range values before modelling.",
+      "charts": [
+        "dist_4"
+      ],
+      "key_finding": false
+    },
+    {
+      "number": 10,
+      "category": "relationships",
+      "category_label": "Relationships",
+      "headline": "Customer segment and payment method tend to go together, so they carry much of the same information",
+      "detail": "customer_segment & payment_method: Cramer's V 0.76, a strong association between 3 segments and 2 payment methods. Avoid treating these two columns as independent features.",
+      "charts": [
+        "rel_8"
+      ],
+      "key_finding": false
+    },
+    {
+      "number": 11,
+      "category": "unusual_values",
+      "category_label": "Unusual values",
+      "headline": "Shipping cost follows a curve with outdoor temperature, and an unusual-order check flags many orders that may be false alarms",
+      "detail": "outdoor_temp_c & shipping_cost: a curved link (curve-based measure 0.96 against a straight-line Pearson of 0.06), such as a U-shape. The robust Mahalanobis check flags 108 of 294 rows (36.7%), driven mostly by outdoor_temp_c (108). That check cannot model a curve, so its flags are uncertain.",
+      "charts": [
+        "rel_12",
+        "dist_12",
+        "dist_13"
+      ],
+      "key_finding": false
+    },
+    {
+      "number": 12,
+      "category": "target_and_modelling",
+      "category_label": "Target and modelling",
+      "headline": "Most orders were not returned, so returns are the smaller group a model must learn to spot.",
+      "detail": "returned has 2 classes, and 'no' is the most common with 216 of 300 rows, a moderate imbalance. Use stratified splits and judge models on recall, precision or the F-score for the 'yes' class rather than plain accuracy.",
+      "charts": [
+        "balance_1",
+        "dist_1"
+      ],
+      "key_finding": false
+    },
+    {
+      "number": 13,
+      "category": "over_time",
+      "category_label": "Over time",
+      "headline": "Orders run from early January to late October, with dates stored as text.",
+      "detail": "order_date: 100% of values parse as dates, ranging from 2024-01-01 to 2024-10-26, and all 300 are unique. Convert it to a date type to study weekly volume and return rate trends.",
+      "charts": [
+        "time_1",
+        "time_2"
+      ],
+      "key_finding": false
+    },
+    {
+      "number": 14,
+      "category": "data_quality",
+      "category_label": "Data quality",
+      "headline": "Gift wrap is 'no' for every order, and notes and order ID are unique per row, so none of them help explain returns.",
+      "detail": "gift_wrap has 1 value ('no' on 300 rows), so it is constant. notes has 300 unique free-text values, and order_id is a sequential ID. Exclude all three from modelling.",
+      "charts": [
+        "dist_15"
+      ],
+      "key_finding": false
+    }
+  ],
+  "findings": [],
+  "show_note": false,
+  "charts": [
+    {
+      "id": "missing_values",
+      "kind": "bar",
+      "title": "Missing values per column",
+      "caption": "2 column(s) with gaps shown; most affected: loyalty_points (93.3%)",
+      "columns": [
+        "loyalty_points",
+        "rating"
+      ],
+      "figure": {
+        "data": [
+          {
+            "name": "missing",
+            "x": [
+              "Loyalty points",
+              "Customer rating"
+            ],
+            "y": [
+              93.3333,
+              2.0
+            ],
+            "type": "bar"
+          }
+        ],
+        "layout": {
+          "template": {
+            "data": {
+              "scatter": [
+                {
+                  "type": "scatter"
+                }
+              ]
+            }
+          },
+          "margin": {
+            "t": 24
+          },
+          "barmode": "stack",
+          "yaxis": {
+            "title": {
+              "text": "% of rows"
+            },
+            "automargin": true
+          },
+          "xaxis": {
+            "automargin": true
+          }
+        }
+      }
+    },
+    {
+      "id": "heatmap",
+      "kind": "heatmap",
+      "title": "Correlation between number columns (Pearson)",
+      "caption": "9 number columns; blue = rise together, red = one rises as the other falls; blank = too few shared rows",
+      "columns": [
+        "order_value",
+        "order_value_cad",
+        "delivery_days",
+        "rating",
+        "outdoor_temp_c",
+        "shipping_cost",
+        "basket_items",
+        "support_calls",
+        "loyalty_points"
+      ],
+      "figure": {
+        "data": [
+          {
+            "colorscale": [
+              [
+                0.0,
+                "rgb(103,0,31)"
+              ],
+              [
+                0.1,
+                "rgb(178,24,43)"
+              ],
+              [
+                0.2,
+                "rgb(214,96,77)"
+              ],
+              [
+                0.3,
+                "rgb(244,165,130)"
+              ],
+              [
+                0.4,
+                "rgb(253,219,199)"
+              ],
+              [
+                0.5,
+                "rgb(247,247,247)"
+              ],
+              [
+                0.6,
+                "rgb(209,229,240)"
+              ],
+              [
+                0.7,
+                "rgb(146,197,222)"
+              ],
+              [
+                0.8,
+                "rgb(67,147,195)"
+              ],
+              [
+                0.9,
+                "rgb(33,102,172)"
+              ],
+              [
+                1.0,
+                "rgb(5,48,97)"
+              ]
+            ],
+            "x": [
+              "Order value",
+              "Order value (CAD)",
+              "Delivery time (days)",
+              "Customer rating",
+              "Outdoor temperature (°C)",
+              "Shipping cost",
+              "Items in basket",
+              "Support calls",
+              "Loyalty points"
+            ],
+            "y": [
+              "Order value",
+              "Order value (CAD)",
+              "Delivery time (days)",
+              "Customer rating",
+              "Outdoor temperature (°C)",
+              "Shipping cost",
+              "Items in basket",
+              "Support calls",
+              "Loyalty points"
+            ],
+            "z": [
+              [
+                1.0,
+                1.0,
+                0.0008,
+                -0.0141,
+                -0.0073,
+                0.0157,
+                0.0274,
+                0.0096,
+                null
+              ],
+              [
+                1.0,
+                1.0,
+                0.0008,
+                -0.0141,
+                -0.0073,
+                0.0157,
+                0.0274,
+                0.0096,
+                null
+              ],
+              [
+                0.0008,
+                0.0008,
+                1.0,
+                -0.7206,
+                -0.0445,
+                -0.0083,
+                0.0925,
+                0.0964,
+                null
+              ],
+              [
+                -0.0141,
+                -0.0141,
+                -0.7206,
+                1.0,
+                0.0029,
+                -0.0554,
+                0.0077,
+                -0.0033,
+                null
+              ],
+              [
+                -0.0073,
+                -0.0073,
+                -0.0445,
+                0.0029,
+                1.0,
+                0.0604,
+                0.0202,
+                0.0283,
+                null
+              ],
+              [
+                0.0157,
+                0.0157,
+                -0.0083,
+                -0.0554,
+                0.0604,
+                1.0,
+                -0.0652,
+                -0.0398,
+                null
+              ],
+              [
+                0.0274,
+                0.0274,
+                0.0925,
+                0.0077,
+                0.0202,
+                -0.0652,
+                1.0,
+                0.9133,
+                null
+              ],
+              [
+                0.0096,
+                0.0096,
+                0.0964,
+                -0.0033,
+                0.0283,
+                -0.0398,
+                0.9133,
+                1.0,
+                null
+              ],
+              [
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+              ]
+            ],
+            "zmax": 1,
+            "zmin": -1,
+            "type": "heatmap"
+          }
+        ],
+        "layout": {
+          "template": {
+            "data": {
+              "scatter": [
+                {
+                  "type": "scatter"
+                }
+              ]
+            }
+          },
+          "margin": {
+            "t": 24
+          },
+          "xaxis": {
+            "automargin": true
+          },
+          "yaxis": {
+            "automargin": true
+          }
+        }
+      }
+    },
+    {
+      "id": "balance_1",
+      "kind": "bar",
+      "title": "Class balance of order returned",
+      "caption": "returned: smallest group 'yes': 28.0% (84 of 300 rows)",
+      "columns": [
+        "returned"
+      ],
+      "figure": {
+        "data": [
+          {
+            "x": [
+              "no",
+              "yes"
+            ],
+            "y": [
+              216,
+              84
+            ],
+            "type": "bar"
+          }
+        ],
+        "layout": {
+          "template": {
+            "data": {
+              "scatter": [
+                {
+                  "type": "scatter"
+                }
+              ]
+            }
+          },
+          "margin": {
+            "t": 24
+          },
+          "yaxis": {
+            "title": {
+              "text": "rows"
+            },
+            "automargin": true
+          },
+          "xaxis": {
+            "automargin": true
+          }
+        }
+      }
+    },
+    {
+      "id": "rel_1",
+      "kind": "scatter",
+      "title": "Order value (CAD) vs order value",
+      "caption": "order_value & order_value_cad: Pearson 1.00, Spearman 1.00; near-duplicate",
+      "columns": [
+        "order_value",
+        "order_value_cad"
+      ],
+      "figure": {
+        "data": [
+          {
+            "marker": {
+              "opacity": 0.5,
+              "size": 4
+            },
+            "mode": "markers",
+            "name": "rows",
+            "x": [
+              98.06,
+              100.85,
+              75.83,
+              25.3,
+              119.73,
+              76.97,
+              69.1,
+              57.32,
+              95.63,
+              51.7,
+              80.15,
+              35.97,
+              135.74,
+              50.13,
+              56.72,
+              53.29,
+              103.73,
+              106.72,
+              84.09,
+              11.84,
+              91.53,
+              82.48,
+              86.35,
+              32.87,
+              103.0,
+              75.33,
+              31.74,
+              23.3,
+              116.27,
+              79.75,
+              43.99,
+              23.85,
+              103.13,
+              77.58,
+              47.39,
+              11.29,
+              140.25,
+              83.39,
+              68.54,
+              21.15,
+              149.55,
+              101.6,
+              37.25,
+              29.96,
+              133.29,
+              92.67,
+              86.19,
+              35.33,
+              139.8,
+              90.22,
+              48.2,
+              45.25,
+              142.95,
+              100.77,
+              60.32,
+              45.34,
+              92.07,
+              64.56,
+              77.84,
+              34.86,
+              100.38,
+              82.93,
+              72.18,
+              50.47,
+              112.48,
+              76.34,
+              60.51,
+              56.71,
+              121.26,
+              73.6,
+              59.38,
+              11.77,
+              92.61,
+              92.2,
+              88.99,
+              45.59,
+              113.62,
+              60.22,
+              60.13,
+              68.92,
+              136.23,
+              82.38,
+              81.62,
+              23.93,
+              120.83,
+              107.15,
+              64.67,
+              37.55,
+              106.16,
+              82.88,
+              87.43,
+              10.34,
+              137.02,
+              99.23,
+              83.17,
+              54.43,
+              138.55,
+              81.12,
+              63.68,
+              35.57,
+              93.37,
+              102.2,
+              64.2,
+              21.99,
+              120.28,
+              79.1,
+              51.41,
+              30.76,
+              122.31,
+              87.41,
+              66.75,
+              37.49,
+              91.68,
+              63.78,
+              40.63,
+              45.07,
+              141.66,
+              97.91,
+              77.83,
+              58.99,
+              105.32,
+              100.5,
+              70.39,
+              14.99,
+              91.0,
+              50.87,
+              75.34,
+              24.97,
+              96.57,
+              87.49,
+              50.67,
+              14.17,
+              99.58,
+              81.64,
+              40.09,
+              26.37,
+              132.7,
+              77.28,
+              49.32,
+              38.43,
+              91.42,
+              73.19,
+              55.26,
+              21.28,
+              96.53,
+              103.99,
+              60.61,
+              22.55,
+              126.34,
+              99.02,
+              31.25,
+              11.07,
+              98.79,
+              93.13,
+              39.61,
+              52.28,
+              130.69,
+              82.68,
+              43.24,
+              68.54,
+              137.87,
+              81.0,
+              43.39,
+              48.91,
+              113.69,
+              84.55,
+              49.27,
+              47.86,
+              93.53,
+              67.92,
+              88.07,
+              62.53,
+              108.38,
+              101.51,
+              48.62,
+              66.36,
+              134.63,
+              74.97,
+              45.14,
+              10.51,
+              142.72,
+              52.27,
+              79.16,
+              67.73,
+              124.22,
+              60.29,
+              82.07,
+              68.43,
+              132.24,
+              80.53,
+              52.68,
+              30.82,
+              102.35,
+              90.45,
+              55.98,
+              21.65,
+              96.27,
+              89.96,
+              47.76,
+              39.99,
+              109.52,
+              102.3,
+              83.98,
+              11.09,
+              102.05,
+              69.66,
+              89.22,
+              56.96,
+              110.35,
+              62.78,
+              70.47,
+              60.26,
+              145.93,
+              70.63,
+              82.94,
+              51.23,
+              119.07,
+              109.13,
+              44.08,
+              53.53,
+              95.08,
+              60.18,
+              84.66,
+              22.78,
+              135.55,
+              86.01,
+              80.47,
+              32.09,
+              110.42,
+              67.47,
+              82.05,
+              46.24,
+              147.26,
+              103.24,
+              38.12,
+              43.07,
+              96.26,
+              52.35,
+              34.39,
+              61.97,
+              137.29,
+              99.71,
+              50.45,
+              46.91,
+              136.91,
+              72.68,
+              64.25,
+              23.42,
+              94.9,
+              66.0,
+              83.45,
+              43.87,
+              145.5,
+              77.47,
+              46.63,
+              57.22,
+              139.67,
+              50.74,
+              70.22,
+              15.5,
+              96.91,
+              103.1,
+              32.4,
+              24.38,
+              149.29,
+              75.26,
+              36.93,
+              20.04,
+              104.49,
+              94.64,
+              36.17,
+              64.65,
+              112.7,
+              108.22,
+              84.55,
+              27.64,
+              105.2,
+              78.62,
+              36.01,
+              49.12,
+              92.38,
+              50.63,
+              88.96,
+              27.73,
+              125.79,
+              76.99,
+              48.8,
+              13.78,
+              144.8,
+              108.19,
+              88.19,
+              16.68,
+              102.91,
+              87.07,
+              88.8,
+              42.57,
+              131.29,
+              89.71,
+              45.55,
+              42.5
+            ],
+            "y": [
+              134.34,
+              138.16,
+              103.89,
+              34.66,
+              164.03,
+              105.45,
+              94.67,
+              78.53,
+              131.01,
+              70.83,
+              109.81,
+              49.28,
+              185.96,
+              68.68,
+              77.71,
+              73.01,
+              142.11,
+              146.21,
+              115.2,
+              16.22,
+              125.4,
+              113.0,
+              118.3,
+              45.03,
+              141.11,
+              103.2,
+              43.48,
+              31.92,
+              159.29,
+              109.26,
+              60.27,
+              32.67,
+              141.29,
+              106.28,
+              64.92,
+              15.47,
+              192.14,
+              114.24,
+              93.9,
+              28.98,
+              204.88,
+              139.19,
+              51.03,
+              41.05,
+              182.61,
+              126.96,
+              118.08,
+              48.4,
+              191.53,
+              123.6,
+              66.03,
+              61.99,
+              195.84,
+              138.05,
+              82.64,
+              62.12,
+              126.14,
+              88.45,
+              106.64,
+              47.76,
+              137.52,
+              113.61,
+              98.89,
+              69.14,
+              154.1,
+              104.59,
+              82.9,
+              77.69,
+              166.13,
+              100.83,
+              81.35,
+              16.12,
+              126.88,
+              126.31,
+              121.92,
+              62.46,
+              155.66,
+              82.5,
+              82.38,
+              94.42,
+              186.64,
+              112.86,
+              111.82,
+              32.78,
+              165.54,
+              146.8,
+              88.6,
+              51.44,
+              145.44,
+              113.55,
+              119.78,
+              14.17,
+              187.72,
+              135.95,
+              113.94,
+              74.57,
+              189.81,
+              111.13,
+              87.24,
+              48.73,
+              127.92,
+              140.01,
+              87.95,
+              30.13,
+              164.78,
+              108.37,
+              70.43,
+              42.14,
+              167.56,
+              119.75,
+              91.45,
+              51.36,
+              125.6,
+              87.38,
+              55.66,
+              61.75,
+              194.07,
+              134.14,
+              106.63,
+              80.82,
+              144.29,
+              137.69,
+              96.43,
+              20.54,
+              124.67,
+              69.69,
+              103.22,
+              34.21,
+              132.3,
+              119.86,
+              69.42,
+              19.41,
+              136.42,
+              111.85,
+              54.92,
+              36.13,
+              181.8,
+              105.87,
+              67.57,
+              52.65,
+              125.25,
+              100.27,
+              75.71,
+              29.15,
+              132.25,
+              142.47,
+              83.04,
+              30.89,
+              173.09,
+              135.66,
+              42.81,
+              15.17,
+              135.34,
+              127.59,
+              54.27,
+              71.62,
+              179.05,
+              113.27,
+              59.24,
+              93.9,
+              188.88,
+              110.97,
+              59.44,
+              67.01,
+              155.76,
+              115.83,
+              67.5,
+              65.57,
+              128.14,
+              93.05,
+              120.66,
+              85.67,
+              148.48,
+              139.07,
+              66.61,
+              90.91,
+              184.44,
+              102.71,
+              61.84,
+              14.4,
+              195.53,
+              71.61,
+              108.45,
+              92.79,
+              170.18,
+              82.6,
+              112.44,
+              93.75,
+              181.17,
+              110.33,
+              72.17,
+              42.22,
+              140.22,
+              123.92,
+              76.69,
+              29.66,
+              131.89,
+              123.25,
+              65.43,
+              54.79,
+              150.04,
+              140.15,
+              115.05,
+              15.19,
+              139.81,
+              95.43,
+              122.23,
+              78.04,
+              151.18,
+              86.01,
+              96.54,
+              82.56,
+              199.92,
+              96.76,
+              113.63,
+              70.19,
+              163.13,
+              149.51,
+              60.39,
+              73.34,
+              130.26,
+              82.45,
+              115.98,
+              31.21,
+              185.7,
+              117.83,
+              110.24,
+              43.96,
+              151.28,
+              92.43,
+              112.41,
+              63.35,
+              201.75,
+              141.44,
+              52.22,
+              59.01,
+              131.88,
+              71.72,
+              47.11,
+              84.9,
+              188.09,
+              136.6,
+              69.12,
+              64.27,
+              187.57,
+              99.57,
+              88.02,
+              32.09,
+              130.01,
+              90.42,
+              114.33,
+              60.1,
+              199.34,
+              106.13,
+              63.88,
+              78.39,
+              191.35,
+              69.51,
+              96.2,
+              21.24,
+              132.77,
+              141.25,
+              44.39,
+              33.4,
+              204.53,
+              103.11,
+              50.59,
+              27.45,
+              143.15,
+              129.66,
+              49.55,
+              88.57,
+              154.4,
+              148.26,
+              115.83,
+              37.87,
+              144.12,
+              107.71,
+              49.33,
+              67.29,
+              126.56,
+              69.36,
+              121.88,
+              37.99,
+              172.33,
+              105.48,
+              66.86,
+              18.88,
+              198.38,
+              148.22,
+              120.82,
+              22.85,
+              140.99,
+              119.29,
+              121.66,
+              58.32,
+              179.87,
+              122.9,
+              62.4,
+              58.23
+            ],
+            "type": "scattergl"
+          }
+        ],
+        "layout": {
+          "template": {
+            "data": {
+              "scatter": [
+                {
+                  "type": "scatter"
+                }
+              ]
+            }
+          },
+          "margin": {
+            "t": 24
+          },
+          "xaxis": {
+            "title": {
+              "text": "Order value"
+            },
+            "automargin": true
+          },
+          "yaxis": {
+            "title": {
+              "text": "Order value (CAD)"
+            },
+            "automargin": true
+          }
+        }
+      },
+      "sampled": null
+    },
+    {
+      "id": "rel_2",
+      "kind": "bar",
+      "title": "Refund issued by order returned (% of rows)",
+      "caption": "returned & refund_issued: 1.00 (phi); 'yes' in refund_issued is more common when returned is 'yes'; near-duplicate involving the target: possible leakage",
+      "columns": [
+        "returned",
+        "refund_issued"
+      ],
+      "figure": {
+        "data": [
+          {
+            "name": "no",
+            "x": [
+              "no",
+              "yes"
+            ],
+            "y": [
+              100.0,
+              0.0
+            ],
+            "type": "bar"
+          },
+          {
+            "name": "yes",
+            "x": [
+              "no",
+              "yes"
+            ],
+            "y": [
+              0.0,
+              100.0
+            ],
+            "type": "bar"
+          }
+        ],
+        "layout": {
+          "template": {
+            "data": {
+              "scatter": [
+                {
+                  "type": "scatter"
+                }
+              ]
+            }
+          },
+          "margin": {
+            "t": 24
+          },
+          "barmode": "stack",
+          "xaxis": {
+            "title": {
+              "text": "Order returned"
+            },
+            "automargin": true
+          },
+          "yaxis": {
+            "title": {
+              "text": "% of rows (refund issued)"
+            },
+            "automargin": true
+          }
+        }
+      }
+    },
+    {
+      "id": "rel_3",
+      "kind": "bar",
+      "title": "Average delivery time (days) per order returned",
+      "caption": "returned & delivery_days: 0.58 (point-biserial); delivery_days is higher when returned is 'yes'",
+      "columns": [
+        "returned",
+        "delivery_days"
+      ],
+      "figure": {
+        "data": [
+          {
+            "customdata": [
+              84,
+              216
+            ],
+            "hovertemplate": "%{x}: average %{y} (%{customdata} rows)<extra></extra>",
+            "x": [
+              "yes",
+              "no"
+            ],
+            "y": [
+              7.416667,
+              4.023148
+            ],
+            "type": "bar"
+          }
+        ],
+        "layout": {
+          "template": {
+            "data": {
+              "scatter": [
+                {
+                  "type": "scatter"
+                }
+              ]
+            }
+          },
+          "margin": {
+            "t": 24
+          },
+          "xaxis": {
+            "title": {
+              "text": "Order returned"
+            },
+            "automargin": true
+          },
+          "yaxis": {
+            "title": {
+              "text": "Average delivery time (days)"
+            },
+            "automargin": true
+          }
+        }
+      }
+    },
+    {
+      "id": "rel_4",
+      "kind": "bar",
+      "title": "Average customer rating per order returned",
+      "caption": "returned & rating: -0.42 (point-biserial); rating is higher when returned is 'no'",
+      "columns": [
+        "returned",
+        "rating"
+      ],
+      "figure": {
+        "data": [
+          {
+            "customdata": [
+              211,
+              83
+            ],
+            "hovertemplate": "%{x}: average %{y} (%{customdata} rows)<extra></extra>",
+            "x": [
+              "no",
+              "yes"
+            ],
+            "y": [
+              3.983886,
+              3.031325
+            ],
+            "type": "bar"
+          }
+        ],
+        "layout": {
+          "template": {
+            "data": {
+              "scatter": [
+                {
+                  "type": "scatter"
+                }
+              ]
+            }
+          },
+          "margin": {
+            "t": 24
+          },
+          "xaxis": {
+            "title": {
+              "text": "Order returned"
+            },
+            "automargin": true
+          },
+          "yaxis": {
+            "title": {
+              "text": "Average customer rating"
+            },
+            "automargin": true
+          }
+        }
+      }
+    },
+    {
+      "id": "rel_5",
+      "kind": "scatter",
+      "title": "Support calls vs items in basket",
+      "caption": "basket_items & support_calls: Pearson 0.91, Spearman 0.11; may be driven by a few extreme values; 1 flagged outlier row(s) marked",
+      "columns": [
+        "basket_items",
+        "support_calls"
+      ],
+      "figure": {
+        "data": [
+          {
+            "marker": {
+              "opacity": 0.5,
+              "size": 4
+            },
+            "mode": "markers",
+            "name": "rows",
+            "x": [
+              200.0,
+              3.0,
+              1.0,
+              7.0,
+              1.0,
+              4.0,
+              7.0,
+              1.0,
+              4.0,
+              5.0,
+              1.0,
+              3.0,
+              5.0,
+              4.0,
+              6.0,
+              2.0,
+              2.0,
+              1.0,
+              4.0,
+              7.0,
+              5.0,
+              6.0,
+              3.0,
+              6.0,
+              1.0,
+              3.0,
+              5.0,
+              6.0,
+              3.0,
+              1.0,
+              2.0,
+              2.0,
+              2.0,
+              6.0,
+              2.0,
+              7.0,
+              7.0,
+              1.0,
+              3.0,
+              4.0,
+              1.0,
+              3.0,
+              7.0,
+              1.0,
+              5.0,
+              1.0,
+              5.0,
+              7.0,
+              2.0,
+              1.0,
+              1.0,
+              4.0,
+              1.0,
+              1.0,
+              4.0,
+              7.0,
+              3.0,
+              3.0,
+              5.0,
+              1.0,
+              5.0,
+              2.0,
+              5.0,
+              7.0,
+              1.0,
+              4.0,
+              5.0,
+              2.0,
+              2.0,
+              7.0,
+              7.0,
+              1.0,
+              5.0,
+              7.0,
+              2.0,
+              5.0,
+              1.0,
+              3.0,
+              5.0,
+              5.0,
+              6.0,
+              1.0,
+              3.0,
+              7.0,
+              5.0,
+              4.0,
+              3.0,
+              7.0,
+              5.0,
+              1.0,
+              6.0,
+              3.0,
+              4.0,
+              2.0,
+              4.0,
+              3.0,
+              1.0,
+              5.0,
+              1.0,
+              6.0,
+              1.0,
+              6.0,
+              6.0,
+              4.0,
+              5.0,
+              2.0,
+              6.0,
+              3.0,
+              2.0,
+              7.0,
+              3.0,
+              3.0,
+              7.0,
+              3.0,
+              5.0,
+              2.0,
+              6.0,
+              2.0,
+              1.0,
+              7.0,
+              2.0,
+              7.0,
+              7.0,
+              5.0,
+              1.0,
+              1.0,
+              2.0,
+              3.0,
+              5.0,
+              7.0,
+              3.0,
+              1.0,
+              4.0,
+              1.0,
+              1.0,
+              4.0,
+              5.0,
+              1.0,
+              4.0,
+              5.0,
+              6.0,
+              3.0,
+              7.0,
+              2.0,
+              6.0,
+              6.0,
+              7.0,
+              4.0,
+              1.0,
+              1.0,
+              4.0,
+              2.0,
+              5.0,
+              1.0,
+              6.0,
+              2.0,
+              1.0,
+              2.0,
+              4.0,
+              4.0,
+              3.0,
+              2.0,
+              4.0,
+              7.0,
+              4.0,
+              7.0,
+              1.0,
+              7.0,
+              7.0,
+              4.0,
+              4.0,
+              4.0,
+              7.0,
+              1.0,
+              5.0,
+              4.0,
+              3.0,
+              6.0,
+              6.0,
+              1.0,
+              5.0,
+              4.0,
+              4.0,
+              5.0,
+              1.0,
+              5.0,
+              3.0,
+              7.0,
+              2.0,
+              6.0,
+              6.0,
+              5.0,
+              7.0,
+              1.0,
+              5.0,
+              5.0,
+              5.0,
+              3.0,
+              1.0,
+              2.0,
+              5.0,
+              2.0,
+              1.0,
+              3.0,
+              4.0,
+              4.0,
+              1.0,
+              6.0,
+              3.0,
+              6.0,
+              1.0,
+              7.0,
+              5.0,
+              7.0,
+              7.0,
+              6.0,
+              1.0,
+              3.0,
+              2.0,
+              6.0,
+              2.0,
+              2.0,
+              1.0,
+              1.0,
+              7.0,
+              7.0,
+              3.0,
+              6.0,
+              4.0,
+              4.0,
+              3.0,
+              5.0,
+              2.0,
+              2.0,
+              4.0,
+              2.0,
+              4.0,
+              7.0,
+              1.0,
+              1.0,
+              6.0,
+              1.0,
+              2.0,
+              6.0,
+              5.0,
+              2.0,
+              1.0,
+              2.0,
+              3.0,
+              6.0,
+              7.0,
+              6.0,
+              7.0,
+              7.0,
+              7.0,
+              7.0,
+              7.0,
+              1.0,
+              3.0,
+              2.0,
+              5.0,
+              4.0,
+              3.0,
+              6.0,
+              3.0,
+              2.0,
+              2.0,
+              4.0,
+              5.0,
+              4.0,
+              4.0,
+              2.0,
+              3.0,
+              3.0,
+              2.0,
+              4.0,
+              2.0,
+              5.0,
+              5.0,
+              1.0,
+              5.0,
+              3.0,
+              4.0,
+              5.0,
+              6.0,
+              7.0,
+              6.0,
+              2.0,
+              4.0,
+              3.0,
+              1.0,
+              4.0,
+              4.0,
+              7.0,
+              3.0,
+              6.0,
+              4.0,
+              1.0,
+              6.0,
+              2.0
+            ],
+            "y": [
+              60.0,
+              2.0,
+              2.0,
+              1.0,
+              4.0,
+              4.0,
+              3.0,
+              0.0,
+              2.0,
+              1.0,
+              1.0,
+              4.0,
+              4.0,
+              0.0,
+              4.0,
+              3.0,
+              1.0,
+              1.0,
+              3.0,
+              2.0,
+              3.0,
+              3.0,
+              0.0,
+              3.0,
+              4.0,
+              4.0,
+              3.0,
+              0.0,
+              0.0,
+              0.0,
+              4.0,
+              1.0,
+              1.0,
+              4.0,
+              1.0,
+              2.0,
+              2.0,
+              0.0,
+              2.0,
+              4.0,
+              0.0,
+              1.0,
+              2.0,
+              0.0,
+              2.0,
+              4.0,
+              3.0,
+              2.0,
+              4.0,
+              0.0,
+              2.0,
+              1.0,
+              3.0,
+              0.0,
+              3.0,
+              0.0,
+              0.0,
+              4.0,
+              4.0,
+              2.0,
+              2.0,
+              1.0,
+              1.0,
+              3.0,
+              0.0,
+              0.0,
+              2.0,
+              0.0,
+              3.0,
+              4.0,
+              3.0,
+              2.0,
+              1.0,
+              2.0,
+              0.0,
+              3.0,
+              1.0,
+              1.0,
+              0.0,
+              2.0,
+              2.0,
+              1.0,
+              4.0,
+              3.0,
+              1.0,
+              2.0,
+              4.0,
+              2.0,
+              3.0,
+              0.0,
+              2.0,
+              2.0,
+              2.0,
+              2.0,
+              2.0,
+              2.0,
+              2.0,
+              0.0,
+              2.0,
+              4.0,
+              2.0,
+              0.0,
+              0.0,
+              2.0,
+              0.0,
+              0.0,
+              0.0,
+              2.0,
+              4.0,
+              2.0,
+              2.0,
+              2.0,
+              2.0,
+              2.0,
+              3.0,
+              4.0,
+              3.0,
+              2.0,
+              3.0,
+              4.0,
+              0.0,
+              1.0,
+              3.0,
+              3.0,
+              3.0,
+              2.0,
+              4.0,
+              2.0,
+              4.0,
+              4.0,
+              2.0,
+              4.0,
+              3.0,
+              4.0,
+              0.0,
+              4.0,
+              3.0,
+              4.0,
+              4.0,
+              1.0,
+              3.0,
+              0.0,
+              2.0,
+              4.0,
+              0.0,
+              1.0,
+              0.0,
+              0.0,
+              1.0,
+              0.0,
+              4.0,
+              4.0,
+              2.0,
+              3.0,
+              3.0,
+              2.0,
+              2.0,
+              3.0,
+              2.0,
+              1.0,
+              1.0,
+              3.0,
+              3.0,
+              1.0,
+              3.0,
+              4.0,
+              4.0,
+              3.0,
+              0.0,
+              2.0,
+              0.0,
+              0.0,
+              1.0,
+              2.0,
+              3.0,
+              3.0,
+              1.0,
+              3.0,
+              2.0,
+              2.0,
+              1.0,
+              2.0,
+              1.0,
+              3.0,
+              2.0,
+              2.0,
+              2.0,
+              2.0,
+              3.0,
+              3.0,
+              4.0,
+              2.0,
+              3.0,
+              4.0,
+              4.0,
+              3.0,
+              0.0,
+              4.0,
+              4.0,
+              0.0,
+              1.0,
+              1.0,
+              3.0,
+              3.0,
+              1.0,
+              0.0,
+              0.0,
+              0.0,
+              3.0,
+              4.0,
+              1.0,
+              3.0,
+              4.0,
+              0.0,
+              2.0,
+              2.0,
+              4.0,
+              4.0,
+              0.0,
+              1.0,
+              4.0,
+              2.0,
+              2.0,
+              4.0,
+              3.0,
+              4.0,
+              1.0,
+              0.0,
+              3.0,
+              0.0,
+              2.0,
+              4.0,
+              1.0,
+              3.0,
+              0.0,
+              0.0,
+              3.0,
+              4.0,
+              4.0,
+              0.0,
+              4.0,
+              2.0,
+              1.0,
+              1.0,
+              2.0,
+              1.0,
+              0.0,
+              4.0,
+              3.0,
+              3.0,
+              3.0,
+              4.0,
+              0.0,
+              4.0,
+              4.0,
+              1.0,
+              2.0,
+              2.0,
+              0.0,
+              2.0,
+              0.0,
+              4.0,
+              0.0,
+              3.0,
+              2.0,
+              4.0,
+              3.0,
+              1.0,
+              1.0,
+              0.0,
+              0.0,
+              1.0,
+              4.0,
+              0.0,
+              0.0,
+              3.0,
+              1.0,
+              0.0,
+              4.0,
+              0.0,
+              2.0,
+              2.0,
+              1.0,
+              0.0,
+              0.0,
+              2.0,
+              3.0,
+              2.0,
+              3.0,
+              4.0,
+              0.0,
+              4.0,
+              2.0,
+              2.0,
+              2.0,
+              4.0,
+              1.0,
+              0.0,
+              4.0,
+              0.0
+            ],
+            "type": "scattergl"
+          },
+          {
+            "marker": {
+              "size": 8,
+              "symbol": "x"
+            },
+            "mode": "markers",
+            "name": "flagged outliers",
+            "x": [
+              200.0
+            ],
+            "y": [
+              60.0
+            ],
+            "type": "scattergl"
+          }
+        ],
+        "layout": {
+          "template": {
+            "data": {
+              "scatter": [
+                {
+                  "type": "scatter"
+                }
+              ]
+            }
+          },
+          "margin": {
+            "t": 24
+          },
+          "xaxis": {
+            "title": {
+              "text": "Items in basket"
+            },
+            "automargin": true
+          },
+          "yaxis": {
+            "title": {
+              "text": "Support calls"
+            },
+            "automargin": true
+          }
+        }
+      },
+      "sampled": null
+    },
+    {
+      "id": "rel_6",
+      "kind": "bar",
+      "title": "Average order value per region",
+      "caption": "region & order_value: 0.85 (eta); average order_value highest for 'north' (116.8), lowest for 'south' (37.22)",
+      "columns": [
+        "region",
+        "order_value"
+      ],
+      "figure": {
+        "data": [
+          {
+            "customdata": [
+              75,
+              75,
+              75,
+              75
+            ],
+            "hovertemplate": "%{x}: average %{y} (%{customdata} rows)<extra></extra>",
+            "x": [
+              "north",
+              "east",
+              "west",
+              "south"
+            ],
+            "y": [
+              116.793733,
+              82.122533,
+              62.345867,
+              37.2156
+            ],
+            "type": "bar"
+          }
+        ],
+        "layout": {
+          "template": {
+            "data": {
+              "scatter": [
+                {
+                  "type": "scatter"
+                }
+              ]
+            }
+          },
+          "margin": {
+            "t": 24
+          },
+          "xaxis": {
+            "title": {
+              "text": "Region"
+            },
+            "automargin": true
+          },
+          "yaxis": {
+            "title": {
+              "text": "Average order value"
+            },
+            "automargin": true
+          }
+        }
+      }
+    },
+    {
+      "id": "rel_7",
+      "kind": "bar",
+      "title": "Average order value (CAD) per region",
+      "caption": "region & order_value_cad: 0.85 (eta); average order_value_cad highest for 'north' (160), lowest for 'south' (50.99)",
+      "columns": [
+        "region",
+        "order_value_cad"
+      ],
+      "figure": {
+        "data": [
+          {
+            "customdata": [
+              75,
+              75,
+              75,
+              75
+            ],
+            "hovertemplate": "%{x}: average %{y} (%{customdata} rows)<extra></extra>",
+            "x": [
+              "north",
+              "east",
+              "west",
+              "south"
+            ],
+            "y": [
+              160.008133,
+              112.508,
+              85.413733,
+              50.985867
+            ],
+            "type": "bar"
+          }
+        ],
+        "layout": {
+          "template": {
+            "data": {
+              "scatter": [
+                {
+                  "type": "scatter"
+                }
+              ]
+            }
+          },
+          "margin": {
+            "t": 24
+          },
+          "xaxis": {
+            "title": {
+              "text": "Region"
+            },
+            "automargin": true
+          },
+          "yaxis": {
+            "title": {
+              "text": "Average order value (CAD)"
+            },
+            "automargin": true
+          }
+        }
+      }
+    },
+    {
+      "id": "rel_8",
+      "kind": "bar",
+      "title": "Payment method by customer segment (% of rows)",
+      "caption": "customer_segment & payment_method: 0.76 (Cramer's V)",
+      "columns": [
+        "customer_segment",
+        "payment_method"
+      ],
+      "figure": {
+        "data": [
+          {
+            "name": "card",
+            "x": [
+              "new",
+              "regular",
+              "vip"
+            ],
+            "y": [
+              0.0,
+              73.2558,
+              83.9623
+            ],
+            "type": "bar"
+          },
+          {
+            "name": "cash",
+            "x": [
+              "new",
+              "regular",
+              "vip"
+            ],
+            "y": [
+              100.0,
+              26.7442,
+              16.0377
+            ],
+            "type": "bar"
+          }
+        ],
+        "layout": {
+          "template": {
+            "data": {
+              "scatter": [
+                {
+                  "type": "scatter"
+                }
+              ]
+            }
+          },
+          "margin": {
+            "t": 24
+          },
+          "barmode": "stack",
+          "xaxis": {
+            "title": {
+              "text": "Customer segment"
+            },
+            "automargin": true
+          },
+          "yaxis": {
+            "title": {
+              "text": "% of rows (payment method)"
+            },
+            "automargin": true
+          }
+        }
+      }
+    },
+    {
+      "id": "rel_9",
+      "kind": "scatter",
+      "title": "Customer rating vs delivery time (days)",
+      "caption": "delivery_days & rating: Pearson -0.72, Spearman -0.72",
+      "columns": [
+        "delivery_days",
+        "rating"
+      ],
+      "figure": {
+        "data": [
+          {
+            "marker": {
+              "opacity": 0.5,
+              "size": 4
+            },
+            "mode": "markers",
+            "name": "rows",
+            "x": [
+              9.0,
+              1.0,
+              1.0,
+              8.0,
+              7.0,
+              7.0,
+              3.0,
+              6.0,
+              6.0,
+              6.0,
+              2.0,
+              4.0,
+              4.0,
+              7.0,
+              9.0,
+              9.0,
+              5.0,
+              5.0,
+              3.0,
+              1.0,
+              1.0,
+              5.0,
+              3.0,
+              4.0,
+              9.0,
+              5.0,
+              6.0,
+              3.0,
+              1.0,
+              3.0,
+              2.0,
+              5.0,
+              9.0,
+              7.0,
+              2.0,
+              9.0,
+              8.0,
+              7.0,
+              9.0,
+              7.0,
+              8.0,
+              4.0,
+              9.0,
+              9.0,
+              2.0,
+              7.0,
+              7.0,
+              5.0,
+              5.0,
+              9.0,
+              5.0,
+              8.0,
+              4.0,
+              8.0,
+              9.0,
+              5.0,
+              6.0,
+              9.0,
+              7.0,
+              5.0,
+              2.0,
+              3.0,
+              7.0,
+              2.0,
+              9.0,
+              3.0,
+              9.0,
+              3.0,
+              9.0,
+              7.0,
+              5.0,
+              5.0,
+              6.0,
+              6.0,
+              3.0,
+              2.0,
+              5.0,
+              9.0,
+              6.0,
+              1.0,
+              8.0,
+              7.0,
+              9.0,
+              2.0,
+              7.0,
+              1.0,
+              6.0,
+              3.0,
+              3.0,
+              8.0,
+              1.0,
+              5.0,
+              8.0,
+              3.0,
+              2.0,
+              8.0,
+              4.0,
+              7.0,
+              4.0,
+              2.0,
+              7.0,
+              1.0,
+              9.0,
+              1.0,
+              7.0,
+              1.0,
+              3.0,
+              8.0,
+              2.0,
+              2.0,
+              7.0,
+              4.0,
+              1.0,
+              9.0,
+              2.0,
+              1.0,
+              4.0,
+              6.0,
+              7.0,
+              2.0,
+              4.0,
+              1.0,
+              5.0,
+              7.0,
+              7.0,
+              9.0,
+              7.0,
+              8.0,
+              7.0,
+              5.0,
+              3.0,
+              6.0,
+              3.0,
+              1.0,
+              5.0,
+              8.0,
+              2.0,
+              6.0,
+              4.0,
+              5.0,
+              2.0,
+              9.0,
+              3.0,
+              6.0,
+              4.0,
+              1.0,
+              6.0,
+              1.0,
+              1.0,
+              2.0,
+              1.0,
+              6.0,
+              5.0,
+              9.0,
+              9.0,
+              9.0,
+              3.0,
+              5.0,
+              3.0,
+              6.0,
+              6.0,
+              8.0,
+              7.0,
+              3.0,
+              4.0,
+              5.0,
+              1.0,
+              1.0,
+              4.0,
+              2.0,
+              7.0,
+              3.0,
+              1.0,
+              2.0,
+              3.0,
+              2.0,
+              5.0,
+              5.0,
+              3.0,
+              6.0,
+              2.0,
+              9.0,
+              9.0,
+              7.0,
+              4.0,
+              5.0,
+              6.0,
+              1.0,
+              4.0,
+              5.0,
+              2.0,
+              1.0,
+              8.0,
+              4.0,
+              5.0,
+              9.0,
+              3.0,
+              9.0,
+              4.0,
+              1.0,
+              7.0,
+              1.0,
+              3.0,
+              8.0,
+              7.0,
+              1.0,
+              5.0,
+              4.0,
+              5.0,
+              2.0,
+              6.0,
+              1.0,
+              3.0,
+              4.0,
+              9.0,
+              1.0,
+              7.0,
+              2.0,
+              6.0,
+              4.0,
+              5.0,
+              7.0,
+              4.0,
+              2.0,
+              2.0,
+              1.0,
+              8.0,
+              6.0,
+              9.0,
+              7.0,
+              1.0,
+              6.0,
+              7.0,
+              7.0,
+              5.0,
+              4.0,
+              5.0,
+              8.0,
+              3.0,
+              5.0,
+              5.0,
+              9.0,
+              8.0,
+              9.0,
+              8.0,
+              3.0,
+              5.0,
+              3.0,
+              4.0,
+              7.0,
+              9.0,
+              6.0,
+              8.0,
+              1.0,
+              4.0,
+              9.0,
+              2.0,
+              4.0,
+              1.0,
+              1.0,
+              9.0,
+              9.0,
+              6.0,
+              2.0,
+              3.0,
+              3.0,
+              7.0,
+              7.0,
+              4.0,
+              5.0,
+              2.0,
+              5.0,
+              9.0,
+              7.0,
+              1.0,
+              5.0,
+              7.0,
+              3.0,
+              9.0,
+              5.0,
+              7.0,
+              4.0,
+              9.0,
+              8.0,
+              6.0,
+              2.0,
+              4.0,
+              1.0,
+              6.0,
+              8.0,
+              2.0,
+              5.0,
+              5.0,
+              4.0
+            ],
+            "y": [
+              3.3,
+              4.9,
+              4.3,
+              1.6,
+              3.5,
+              3.0,
+              4.9,
+              3.1,
+              4.0,
+              2.9,
+              5.3,
+              4.6,
+              3.8,
+              3.2,
+              2.9,
+              1.8,
+              3.8,
+              4.4,
+              3.7,
+              5.6,
+              5.3,
+              4.5,
+              3.9,
+              3.0,
+              3.2,
+              4.4,
+              3.3,
+              3.3,
+              4.2,
+              4.6,
+              4.1,
+              4.8,
+              2.7,
+              2.4,
+              5.0,
+              2.2,
+              3.8,
+              4.1,
+              2.5,
+              3.4,
+              3.3,
+              4.7,
+              3.6,
+              1.4,
+              4.3,
+              3.3,
+              2.6,
+              3.9,
+              2.7,
+              2.6,
+              2.8,
+              3.2,
+              3.5,
+              2.1,
+              2.5,
+              2.8,
+              2.7,
+              3.4,
+              3.6,
+              2.5,
+              5.3,
+              3.1,
+              2.7,
+              5.6,
+              2.8,
+              3.8,
+              2.2,
+              4.0,
+              1.6,
+              4.3,
+              2.6,
+              3.5,
+              4.0,
+              3.2,
+              5.5,
+              4.0,
+              4.9,
+              3.4,
+              3.8,
+              5.8,
+              2.7,
+              3.9,
+              3.2,
+              4.6,
+              3.0,
+              5.4,
+              3.2,
+              3.3,
+              4.9,
+              2.2,
+              4.9,
+              4.4,
+              2.0,
+              3.2,
+              3.7,
+              3.0,
+              3.7,
+              2.5,
+              5.0,
+              4.0,
+              2.9,
+              5.8,
+              2.8,
+              4.3,
+              3.0,
+              4.8,
+              3.4,
+              2.5,
+              4.1,
+              5.3,
+              2.7,
+              4.4,
+              6.0,
+              3.5,
+              4.3,
+              5.1,
+              3.6,
+              3.2,
+              3.1,
+              5.3,
+              5.0,
+              4.4,
+              2.5,
+              3.0,
+              2.0,
+              1.4,
+              3.8,
+              1.9,
+              3.6,
+              3.4,
+              5.4,
+              4.2,
+              3.2,
+              4.2,
+              4.8,
+              3.1,
+              4.4,
+              4.1,
+              4.8,
+              3.7,
+              4.5,
+              1.5,
+              4.0,
+              2.5,
+              4.3,
+              5.2,
+              2.5,
+              3.9,
+              4.0,
+              4.9,
+              4.8,
+              4.4,
+              4.0,
+              3.0,
+              1.6,
+              3.3,
+              3.3,
+              4.0,
+              5.3,
+              4.4,
+              4.3,
+              2.7,
+              3.6,
+              5.0,
+              3.1,
+              4.8,
+              5.9,
+              4.8,
+              4.7,
+              4.5,
+              2.6,
+              4.8,
+              3.9,
+              5.3,
+              5.4,
+              4.1,
+              4.8,
+              2.7,
+              5.2,
+              2.9,
+              5.7,
+              2.3,
+              3.5,
+              2.0,
+              3.0,
+              4.5,
+              3.7,
+              5.0,
+              2.9,
+              2.9,
+              4.3,
+              3.8,
+              4.0,
+              4.6,
+              4.8,
+              3.0,
+              3.3,
+              3.1,
+              3.1,
+              5.0,
+              3.0,
+              4.9,
+              3.3,
+              1.8,
+              3.1,
+              3.8,
+              3.8,
+              3.2,
+              3.2,
+              3.8,
+              3.6,
+              4.6,
+              3.6,
+              3.3,
+              2.7,
+              5.9,
+              2.9,
+              3.8,
+              3.0,
+              3.4,
+              3.9,
+              3.8,
+              4.2,
+              3.9,
+              4.2,
+              4.6,
+              2.7,
+              3.2,
+              3.7,
+              3.2,
+              5.3,
+              3.9,
+              3.4,
+              3.8,
+              3.4,
+              4.4,
+              4.8,
+              2.0,
+              4.6,
+              3.4,
+              2.6,
+              1.4,
+              3.4,
+              1.6,
+              3.3,
+              4.0,
+              2.6,
+              4.4,
+              4.7,
+              2.4,
+              2.7,
+              4.4,
+              2.3,
+              4.8,
+              4.5,
+              3.4,
+              3.8,
+              4.4,
+              4.0,
+              4.0,
+              3.7,
+              1.4,
+              4.4,
+              5.2,
+              4.7,
+              4.9,
+              3.5,
+              2.6,
+              3.9,
+              3.0,
+              5.5,
+              4.4,
+              3.2,
+              2.4,
+              5.1,
+              3.1,
+              3.8,
+              4.9,
+              3.7,
+              4.2,
+              3.5,
+              4.7,
+              1.5,
+              3.0,
+              2.3,
+              4.3,
+              3.1,
+              6.0,
+              2.3,
+              3.8,
+              5.7,
+              3.5,
+              4.5,
+              2.9
+            ],
+            "type": "scattergl"
+          }
+        ],
+        "layout": {
+          "template": {
+            "data": {
+              "scatter": [
+                {
+                  "type": "scatter"
+                }
+              ]
+            }
+          },
+          "margin": {
+            "t": 24
+          },
+          "xaxis": {
+            "title": {
+              "text": "Delivery time (days)"
+            },
+            "automargin": true
+          },
+          "yaxis": {
+            "title": {
+              "text": "Customer rating"
+            },
+            "automargin": true
+          }
+        }
+      },
+      "sampled": null
+    },
+    {
+      "id": "rel_10",
+      "kind": "bar",
+      "title": "Average delivery time (days) per refund issued",
+      "caption": "refund_issued & delivery_days: 0.58 (point-biserial); delivery_days is higher when refund_issued is 'yes'",
+      "columns": [
+        "refund_issued",
+        "delivery_days"
+      ],
+      "figure": {
+        "data": [
+          {
+            "customdata": [
+              84,
+              216
+            ],
+            "hovertemplate": "%{x}: average %{y} (%{customdata} rows)<extra></extra>",
+            "x": [
+              "yes",
+              "no"
+            ],
+            "y": [
+              7.416667,
+              4.023148
+            ],
+            "type": "bar"
+          }
+        ],
+        "layout": {
+          "template": {
+            "data": {
+              "scatter": [
+                {
+                  "type": "scatter"
+                }
+              ]
+            }
+          },
+          "margin": {
+            "t": 24
+          },
+          "xaxis": {
+            "title": {
+              "text": "Refund issued"
+            },
+            "automargin": true
+          },
+          "yaxis": {
+            "title": {
+              "text": "Average delivery time (days)"
+            },
+            "automargin": true
+          }
+        }
+      }
+    },
+    {
+      "id": "rel_11",
+      "kind": "bar",
+      "title": "Average customer rating per refund issued",
+      "caption": "refund_issued & rating: -0.42 (point-biserial); rating is higher when refund_issued is 'no'",
+      "columns": [
+        "refund_issued",
+        "rating"
+      ],
+      "figure": {
+        "data": [
+          {
+            "customdata": [
+              211,
+              83
+            ],
+            "hovertemplate": "%{x}: average %{y} (%{customdata} rows)<extra></extra>",
+            "x": [
+              "no",
+              "yes"
+            ],
+            "y": [
+              3.983886,
+              3.031325
+            ],
+            "type": "bar"
+          }
+        ],
+        "layout": {
+          "template": {
+            "data": {
+              "scatter": [
+                {
+                  "type": "scatter"
+                }
+              ]
+            }
+          },
+          "margin": {
+            "t": 24
+          },
+          "xaxis": {
+            "title": {
+              "text": "Refund issued"
+            },
+            "automargin": true
+          },
+          "yaxis": {
+            "title": {
+              "text": "Average customer rating"
+            },
+            "automargin": true
+          }
+        }
+      }
+    },
+    {
+      "id": "rel_12",
+      "kind": "scatter",
+      "title": "Shipping cost vs outdoor temperature (°C)",
+      "caption": "outdoor_temp_c & shipping_cost: Pearson 0.06, Spearman 0.07, banded 0.96: a curve",
+      "columns": [
+        "outdoor_temp_c",
+        "shipping_cost"
+      ],
+      "figure": {
+        "data": [
+          {
+            "marker": {
+              "opacity": 0.5,
+              "size": 4
+            },
+            "mode": "markers",
+            "name": "rows",
+            "x": [
+              16.1,
+              22.1,
+              24.8,
+              32.1,
+              22.0,
+              31.1,
+              -13.5,
+              8.3,
+              32.2,
+              17.4,
+              30.0,
+              -9.3,
+              8.5,
+              -2.7,
+              12.2,
+              13.7,
+              -14.3,
+              -4.2,
+              -1.0,
+              30.8,
+              23.3,
+              -7.0,
+              24.9,
+              -8.1,
+              15.9,
+              -8.7,
+              -14.9,
+              28.6,
+              -4.5,
+              -4.2,
+              34.1,
+              28.6,
+              -0.5,
+              33.1,
+              12.0,
+              18.9,
+              -4.8,
+              32.0,
+              19.5,
+              33.3,
+              29.7,
+              -0.1,
+              3.1,
+              -6.7,
+              -7.7,
+              -11.7,
+              0.1,
+              15.2,
+              -14.8,
+              18.9,
+              1.9,
+              0.5,
+              25.9,
+              9.0,
+              0.8,
+              9.1,
+              20.2,
+              -12.1,
+              33.8,
+              -13.9,
+              22.5,
+              27.2,
+              -14.1,
+              24.4,
+              3.3,
+              13.9,
+              -14.5,
+              -12.7,
+              -6.0,
+              32.8,
+              -5.2,
+              22.8,
+              31.5,
+              32.1,
+              2.2,
+              2.7,
+              11.2,
+              23.8,
+              -9.6,
+              22.4,
+              24.9,
+              28.0,
+              -13.2,
+              32.3,
+              -10.4,
+              2.0,
+              15.5,
+              30.9,
+              2.0,
+              31.2,
+              12.3,
+              0.6,
+              0.8,
+              -6.1,
+              -11.1,
+              -7.6,
+              19.5,
+              34.8,
+              -6.9,
+              -12.6,
+              34.3,
+              11.7,
+              5.3,
+              -3.1,
+              14.7,
+              26.3,
+              7.8,
+              6.1,
+              -12.2,
+              30.8,
+              -13.4,
+              9.7,
+              26.9,
+              -8.5,
+              21.6,
+              32.5,
+              16.5,
+              24.4,
+              -9.7,
+              6.7,
+              -7.5,
+              27.2,
+              -0.3,
+              7.7,
+              35.0,
+              27.6,
+              33.8,
+              7.7,
+              9.4,
+              21.5,
+              9.0,
+              -0.4,
+              5.2,
+              -7.7,
+              3.9,
+              34.4,
+              33.0,
+              16.3,
+              10.0,
+              1.9,
+              -10.5,
+              -1.4,
+              24.1,
+              28.4,
+              3.1,
+              24.3,
+              23.7,
+              19.7,
+              18.2,
+              23.0,
+              3.2,
+              20.2,
+              -1.0,
+              9.3,
+              23.5,
+              19.5,
+              -0.3,
+              32.3,
+              17.5,
+              14.0,
+              -14.4,
+              12.3,
+              -2.5,
+              18.6,
+              8.1,
+              25.8,
+              17.4,
+              24.9,
+              2.4,
+              17.2,
+              21.9,
+              26.4,
+              2.5,
+              27.1,
+              28.5,
+              19.4,
+              33.8,
+              32.8,
+              10.9,
+              11.5,
+              -6.7,
+              26.8,
+              31.9,
+              8.9,
+              19.6,
+              21.0,
+              21.5,
+              -6.4,
+              24.0,
+              14.0,
+              18.3,
+              6.0,
+              16.2,
+              23.7,
+              16.8,
+              21.0,
+              -13.6,
+              -7.0,
+              7.1,
+              17.5,
+              -4.0,
+              19.3,
+              16.5,
+              -12.9,
+              8.6,
+              -3.7,
+              -12.3,
+              -8.3,
+              0.9,
+              -5.9,
+              -5.3,
+              -13.2,
+              8.3,
+              4.0,
+              15.6,
+              14.5,
+              -3.1,
+              30.2,
+              -15.0,
+              5.3,
+              -1.1,
+              5.5,
+              -9.2,
+              26.6,
+              3.7,
+              -13.2,
+              15.7,
+              -10.3,
+              12.3,
+              2.0,
+              14.0,
+              32.9,
+              25.9,
+              6.0,
+              25.6,
+              17.1,
+              3.5,
+              -7.9,
+              14.8,
+              13.2,
+              32.9,
+              33.4,
+              15.4,
+              2.6,
+              29.7,
+              -15.0,
+              -9.6,
+              13.3,
+              15.8,
+              -8.0,
+              16.5,
+              29.6,
+              3.8,
+              6.6,
+              -3.7,
+              -0.4,
+              33.6,
+              4.0,
+              33.1,
+              30.7,
+              14.8,
+              -2.0,
+              34.0,
+              9.8,
+              5.8,
+              1.0,
+              34.2,
+              9.6,
+              -0.7,
+              8.8,
+              -8.9,
+              16.1,
+              7.2,
+              -0.3,
+              24.1,
+              26.3,
+              -14.3,
+              11.6,
+              -1.3,
+              31.8,
+              24.1,
+              -2.7,
+              -1.6,
+              -7.3,
+              34.4,
+              -0.3,
+              15.4,
+              8.7,
+              17.2,
+              15.2,
+              22.2,
+              -9.1,
+              23.0,
+              0.0,
+              11.7,
+              1.8,
+              -0.2,
+              11.5,
+              8.2,
+              3.1
+            ],
+            "y": [
+              5.71,
+              7.91,
+              7.38,
+              10.94,
+              6.57,
+              9.82,
+              12.02,
+              5.34,
+              10.89,
+              6.24,
+              9.68,
+              9.47,
+              5.31,
+              7.86,
+              5.18,
+              5.49,
+              10.93,
+              7.42,
+              6.82,
+              10.68,
+              7.34,
+              8.06,
+              7.61,
+              9.76,
+              5.44,
+              9.43,
+              11.77,
+              9.45,
+              7.61,
+              8.05,
+              11.55,
+              9.43,
+              7.45,
+              11.21,
+              5.25,
+              5.89,
+              8.61,
+              10.57,
+              6.19,
+              11.85,
+              9.75,
+              7.11,
+              6.8,
+              8.22,
+              8.67,
+              11.03,
+              6.18,
+              6.42,
+              11.3,
+              6.83,
+              6.71,
+              7.33,
+              8.79,
+              5.77,
+              6.14,
+              5.23,
+              6.83,
+              10.65,
+              10.77,
+              12.07,
+              7.32,
+              9.01,
+              11.14,
+              7.44,
+              5.47,
+              5.67,
+              11.4,
+              10.79,
+              8.13,
+              11.45,
+              8.65,
+              6.9,
+              10.22,
+              10.13,
+              6.6,
+              7.0,
+              5.32,
+              8.05,
+              9.29,
+              6.56,
+              8.37,
+              8.75,
+              10.64,
+              10.63,
+              9.51,
+              6.26,
+              5.97,
+              10.0,
+              6.52,
+              9.93,
+              5.2,
+              6.01,
+              6.01,
+              8.37,
+              9.99,
+              9.31,
+              6.66,
+              12.21,
+              9.33,
+              10.2,
+              10.93,
+              5.24,
+              5.8,
+              7.58,
+              6.34,
+              8.18,
+              6.5,
+              5.16,
+              11.18,
+              9.64,
+              11.79,
+              5.05,
+              9.3,
+              9.56,
+              7.83,
+              10.93,
+              5.69,
+              8.53,
+              9.54,
+              5.23,
+              8.97,
+              8.7,
+              6.77,
+              5.28,
+              11.43,
+              8.97,
+              11.34,
+              5.24,
+              5.66,
+              7.41,
+              6.08,
+              6.79,
+              5.82,
+              8.67,
+              5.71,
+              11.25,
+              10.96,
+              5.56,
+              6.09,
+              6.72,
+              10.12,
+              6.33,
+              7.53,
+              9.03,
+              5.62,
+              8.5,
+              8.01,
+              6.69,
+              6.73,
+              6.99,
+              5.81,
+              6.83,
+              7.33,
+              5.98,
+              6.83,
+              6.82,
+              7.42,
+              11.09,
+              6.95,
+              6.63,
+              11.29,
+              5.5,
+              7.38,
+              7.2,
+              5.59,
+              8.91,
+              6.82,
+              7.99,
+              6.52,
+              6.95,
+              7.59,
+              8.13,
+              6.83,
+              8.22,
+              8.98,
+              7.32,
+              11.93,
+              10.67,
+              5.44,
+              5.94,
+              9.05,
+              8.85,
+              11.2,
+              6.1,
+              7.15,
+              7.12,
+              6.87,
+              8.33,
+              7.69,
+              5.95,
+              6.95,
+              5.56,
+              5.49,
+              7.98,
+              5.87,
+              6.84,
+              10.75,
+              9.13,
+              5.5,
+              6.0,
+              8.17,
+              6.62,
+              5.84,
+              11.58,
+              5.64,
+              7.42,
+              11.42,
+              9.53,
+              6.95,
+              7.9,
+              8.56,
+              11.28,
+              6.27,
+              5.91,
+              6.48,
+              6.39,
+              7.3,
+              10.06,
+              12.42,
+              6.71,
+              7.61,
+              6.38,
+              8.89,
+              8.67,
+              6.42,
+              10.51,
+              6.02,
+              10.42,
+              6.41,
+              7.03,
+              5.3,
+              11.15,
+              8.83,
+              6.14,
+              7.91,
+              5.56,
+              6.8,
+              9.49,
+              6.21,
+              5.65,
+              11.49,
+              11.7,
+              6.38,
+              6.45,
+              9.36,
+              11.69,
+              9.38,
+              5.6,
+              6.12,
+              8.41,
+              6.5,
+              9.36,
+              5.62,
+              5.5,
+              7.46,
+              6.73,
+              11.74,
+              5.51,
+              10.67,
+              9.72,
+              5.5,
+              7.56,
+              10.92,
+              5.08,
+              6.01,
+              6.91,
+              12.09,
+              5.84,
+              6.64,
+              6.34,
+              9.68,
+              6.09,
+              5.92,
+              7.46,
+              8.48,
+              9.05,
+              11.1,
+              5.52,
+              6.89,
+              10.01,
+              8.13,
+              6.7,
+              7.68,
+              8.87,
+              11.87,
+              6.68,
+              6.7,
+              5.88,
+              6.86,
+              6.65,
+              7.53,
+              10.12,
+              7.42,
+              6.55,
+              6.29,
+              6.46,
+              6.5,
+              6.04,
+              5.75,
+              5.67
+            ],
+            "type": "scattergl"
+          },
+          {
+            "mode": "lines+markers",
+            "name": "average per band",
+            "x": [
+              -12.766667,
+              -7.023333,
+              -1.148387,
+              3.162069,
+              8.41,
+              13.79,
+              18.196774,
+              23.413793,
+              28.476667,
+              33.223333
+            ],
+            "y": [
+              10.906667,
+              8.808333,
+              7.027742,
+              6.311034,
+              5.659667,
+              5.916,
+              6.477419,
+              7.60931,
+              9.249,
+              11.185667
+            ],
+            "type": "scatter"
+          }
+        ],
+        "layout": {
+          "template": {
+            "data": {
+              "scatter": [
+                {
+                  "type": "scatter"
+                }
+              ]
+            }
+          },
+          "margin": {
+            "t": 24
+          },
+          "xaxis": {
+            "title": {
+              "text": "Outdoor temperature (°C)"
+            },
+            "automargin": true
+          },
+          "yaxis": {
+            "title": {
+              "text": "Shipping cost"
+            },
+            "automargin": true
+          }
+        }
+      },
+      "sampled": null
+    },
+    {
+      "id": "box_1",
+      "kind": "box",
+      "title": "Outliers in items in basket",
+      "caption": "basket_items: 1 outlier(s) (0.33%), normal range 1 to 12",
+      "columns": [
+        "basket_items"
+      ],
+      "figure": {
+        "data": [
+          {
+            "boxpoints": false,
+            "lowerfence": [
+              1.0
+            ],
+            "median": [
+              4.0
+            ],
+            "name": "Items in basket",
+            "q1": [
+              2.0
+            ],
+            "q3": [
+              6.0
+            ],
+            "upperfence": [
+              7.0
+            ],
+            "x": [
+              "Items in basket"
+            ],
+            "type": "box"
+          },
+          {
+            "marker": {
+              "symbol": "x"
+            },
+            "mode": "markers",
+            "name": "flagged",
+            "x": [
+              "Items in basket"
+            ],
+            "y": [
+              200.0
+            ],
+            "type": "scatter"
+          }
+        ],
+        "layout": {
+          "template": {
+            "data": {
+              "scatter": [
+                {
+                  "type": "scatter"
+                }
+              ]
+            }
+          },
+          "margin": {
+            "t": 24
+          },
+          "xaxis": {
+            "automargin": true
+          },
+          "yaxis": {
+            "automargin": true
+          }
+        }
+      }
+    },
+    {
+      "id": "box_2",
+      "kind": "box",
+      "title": "Outliers in support calls",
+      "caption": "support_calls: 1 outlier(s) (0.33%), normal range 0 to 6",
+      "columns": [
+        "support_calls"
+      ],
+      "figure": {
+        "data": [
+          {
+            "boxpoints": false,
+            "lowerfence": [
+              0.0
+            ],
+            "median": [
+              2.0
+            ],
+            "name": "Support calls",
+            "q1": [
+              1.0
+            ],
+            "q3": [
+              3.0
+            ],
+            "upperfence": [
+              4.0
+            ],
+            "x": [
+              "Support calls"
+            ],
+            "type": "box"
+          },
+          {
+            "marker": {
+              "symbol": "x"
+            },
+            "mode": "markers",
+            "name": "flagged",
+            "x": [
+              "Support calls"
+            ],
+            "y": [
+              60.0
+            ],
+            "type": "scatter"
+          }
+        ],
+        "layout": {
+          "template": {
+            "data": {
+              "scatter": [
+                {
+                  "type": "scatter"
+                }
+              ]
+            }
+          },
+          "margin": {
+            "t": 24
+          },
+          "xaxis": {
+            "automargin": true
+          },
+          "yaxis": {
+            "automargin": true
+          }
+        }
+      }
+    },
+    {
+      "id": "time_1",
+      "kind": "line",
+      "title": "Rows per week over order date",
+      "caption": "order_date: 300 dated rows from 2024-01-01 to 2024-10-26, counted per week",
+      "columns": [
+        "order_date"
+      ],
+      "figure": {
+        "data": [
+          {
+            "mode": "lines+markers",
+            "x": [
+              "2024-01-07",
+              "2024-01-14",
+              "2024-01-21",
+              "2024-01-28",
+              "2024-02-04",
+              "2024-02-11",
+              "2024-02-18",
+              "2024-02-25",
+              "2024-03-03",
+              "2024-03-10",
+              "2024-03-17",
+              "2024-03-24",
+              "2024-03-31",
+              "2024-04-07",
+              "2024-04-14",
+              "2024-04-21",
+              "2024-04-28",
+              "2024-05-05",
+              "2024-05-12",
+              "2024-05-19",
+              "2024-05-26",
+              "2024-06-02",
+              "2024-06-09",
+              "2024-06-16",
+              "2024-06-23",
+              "2024-06-30",
+              "2024-07-07",
+              "2024-07-14",
+              "2024-07-21",
+              "2024-07-28",
+              "2024-08-04",
+              "2024-08-11",
+              "2024-08-18",
+              "2024-08-25",
+              "2024-09-01",
+              "2024-09-08",
+              "2024-09-15",
+              "2024-09-22",
+              "2024-09-29",
+              "2024-10-06",
+              "2024-10-13",
+              "2024-10-20",
+              "2024-10-27"
+            ],
+            "y": [
+              7,
+              7,
+              7,
+              7,
+              7,
+              7,
+              7,
+              7,
+              7,
+              7,
+              7,
+              7,
+              7,
+              7,
+              7,
+              7,
+              7,
+              7,
+              7,
+              7,
+              7,
+              7,
+              7,
+              7,
+              7,
+              7,
+              7,
+              7,
+              7,
+              7,
+              7,
+              7,
+              7,
+              7,
+              7,
+              7,
+              7,
+              7,
+              7,
+              7,
+              7,
+              7,
+              6
+            ],
+            "type": "scatter"
+          }
+        ],
+        "layout": {
+          "template": {
+            "data": {
+              "scatter": [
+                {
+                  "type": "scatter"
+                }
+              ]
+            }
+          },
+          "margin": {
+            "t": 24
+          },
+          "yaxis": {
+            "title": {
+              "text": "rows"
+            },
+            "automargin": true
+          },
+          "xaxis": {
+            "automargin": true
+          }
+        }
+      }
+    },
+    {
+      "id": "time_2",
+      "kind": "line",
+      "title": "% of rows where order returned is 'yes' per week over order date",
+      "caption": "returned over order_date, per week",
+      "columns": [
+        "order_date",
+        "returned"
+      ],
+      "figure": {
+        "data": [
+          {
+            "mode": "lines+markers",
+            "x": [
+              "2024-01-07",
+              "2024-01-14",
+              "2024-01-21",
+              "2024-01-28",
+              "2024-02-04",
+              "2024-02-11",
+              "2024-02-18",
+              "2024-02-25",
+              "2024-03-03",
+              "2024-03-10",
+              "2024-03-17",
+              "2024-03-24",
+              "2024-03-31",
+              "2024-04-07",
+              "2024-04-14",
+              "2024-04-21",
+              "2024-04-28",
+              "2024-05-05",
+              "2024-05-12",
+              "2024-05-19",
+              "2024-05-26",
+              "2024-06-02",
+              "2024-06-09",
+              "2024-06-16",
+              "2024-06-23",
+              "2024-06-30",
+              "2024-07-07",
+              "2024-07-14",
+              "2024-07-21",
+              "2024-07-28",
+              "2024-08-04",
+              "2024-08-11",
+              "2024-08-18",
+              "2024-08-25",
+              "2024-09-01",
+              "2024-09-08",
+              "2024-09-15",
+              "2024-09-22",
+              "2024-09-29",
+              "2024-10-06",
+              "2024-10-13",
+              "2024-10-20",
+              "2024-10-27"
+            ],
+            "y": [
+              71.428571,
+              0.0,
+              28.571429,
+              28.571429,
+              14.285714,
+              57.142857,
+              28.571429,
+              42.857143,
+              28.571429,
+              42.857143,
+              28.571429,
+              42.857143,
+              42.857143,
+              57.142857,
+              0.0,
+              28.571429,
+              28.571429,
+              14.285714,
+              57.142857,
+              14.285714,
+              28.571429,
+              0.0,
+              42.857143,
+              14.285714,
+              0.0,
+              0.0,
+              42.857143,
+              0.0,
+              42.857143,
+              28.571429,
+              14.285714,
+              14.285714,
+              0.0,
+              42.857143,
+              42.857143,
+              57.142857,
+              28.571429,
+              28.571429,
+              28.571429,
+              14.285714,
+              28.571429,
+              28.571429,
+              16.666667
+            ],
+            "type": "scatter"
+          }
+        ],
+        "layout": {
+          "template": {
+            "data": {
+              "scatter": [
+                {
+                  "type": "scatter"
+                }
+              ]
+            }
+          },
+          "margin": {
+            "t": 24
+          },
+          "yaxis": {
+            "title": {
+              "text": "% of rows where order returned is 'yes'"
+            },
+            "automargin": true
+          },
+          "xaxis": {
+            "automargin": true
+          }
+        }
+      }
+    },
+    {
+      "id": "dist_1",
+      "kind": "bar",
+      "title": "Most common values of order returned",
+      "caption": "returned: 2 different values; most common 'no' (216 rows)",
+      "columns": [
+        "returned"
+      ],
+      "figure": {
+        "data": [
+          {
+            "x": [
+              "no",
+              "yes"
+            ],
+            "y": [
+              216,
+              84
+            ],
+            "type": "bar"
+          }
+        ],
+        "layout": {
+          "template": {
+            "data": {
+              "scatter": [
+                {
+                  "type": "scatter"
+                }
+              ]
+            }
+          },
+          "margin": {
+            "t": 24
+          },
+          "yaxis": {
+            "title": {
+              "text": "rows"
+            },
+            "automargin": true
+          },
+          "xaxis": {
+            "automargin": true
+          }
+        }
+      }
+    },
+    {
+      "id": "dist_2",
+      "kind": "histogram",
+      "title": "Distribution of order value",
+      "caption": "order_value: 300 values from 10.34 to 149.6, median 76.09",
+      "columns": [
+        "order_value"
+      ],
+      "figure": {
+        "data": [
+          {
+            "customdata": [
+              [
+                10.34,
+                13.82025
+              ],
+              [
+                13.82025,
+                17.3005
+              ],
+              [
+                17.3005,
+                20.78075
+              ],
+              [
+                20.78075,
+                24.261
+              ],
+              [
+                24.261,
+                27.74125
+              ],
+              [
+                27.74125,
+                31.2215
+              ],
+              [
+                31.2215,
+                34.70175
+              ],
+              [
+                34.70175,
+                38.182
+              ],
+              [
+                38.182,
+                41.66225
+              ],
+              [
+                41.66225,
+                45.1425
+              ],
+              [
+                45.1425,
+                48.62275
+              ],
+              [
+                48.62275,
+                52.103
+              ],
+              [
+                52.103,
+                55.58325
+              ],
+              [
+                55.58325,
+                59.0635
+              ],
+              [
+                59.0635,
+                62.54375
+              ],
+              [
+                62.54375,
+                66.024
+              ],
+              [
+                66.024,
+                69.50425
+              ],
+              [
+                69.50425,
+                72.9845
+              ],
+              [
+                72.9845,
+                76.46475
+              ],
+              [
+                76.46475,
+                79.945
+              ],
+              [
+                79.945,
+                83.42525
+              ],
+              [
+                83.42525,
+                86.9055
+              ],
+              [
+                86.9055,
+                90.38575
+              ],
+              [
+                90.38575,
+                93.866
+              ],
+              [
+                93.866,
+                97.34625
+              ],
+              [
+                97.34625,
+                100.8265
+              ],
+              [
+                100.8265,
+                104.30675
+              ],
+              [
+                104.30675,
+                107.787
+              ],
+              [
+                107.787,
+                111.26725
+              ],
+              [
+                111.26725,
+                114.7475
+              ],
+              [
+                114.7475,
+                118.22775
+              ],
+              [
+                118.22775,
+                121.708
+              ],
+              [
+                121.708,
+                125.18825
+              ],
+              [
+                125.18825,
+                128.6685
+              ],
+              [
+                128.6685,
+                132.14875
+              ],
+              [
+                132.14875,
+                135.629
+              ],
+              [
+                135.629,
+                139.10925
+              ],
+              [
+                139.10925,
+                142.5895
+              ],
+              [
+                142.5895,
+                146.06975
+              ],
+              [
+                146.06975,
+                149.55
+              ]
+            ],
+            "hovertemplate": "%{customdata[0]} to %{customdata[1]}: %{y} rows<extra></extra>",
+            "width": [
+              3.48025,
+              3.48025,
+              3.48025,
+              3.48025,
+              3.48025,
+              3.48025,
+              3.48025,
+              3.48025,
+              3.48025,
+              3.48025,
+              3.48025,
+              3.48025,
+              3.48025,
+              3.48025,
+              3.48025,
+              3.48025,
+              3.48025,
+              3.48025,
+              3.48025,
+              3.48025,
+              3.48025,
+              3.48025,
+              3.48025,
+              3.48025,
+              3.48025,
+              3.48025,
+              3.48025,
+              3.48025,
+              3.48025,
+              3.48025,
+              3.48025,
+              3.48025,
+              3.48025,
+              3.48025,
+              3.48025,
+              3.48025,
+              3.48025,
+              3.48025,
+              3.48025,
+              3.48025
+            ],
+            "x": [
+              12.080125,
+              15.560375,
+              19.040625,
+              22.520875,
+              26.001125,
+              29.481375,
+              32.961625,
+              36.441875,
+              39.922125,
+              43.402375,
+              46.882625,
+              50.362875,
+              53.843125,
+              57.323375,
+              60.803625,
+              64.283875,
+              67.764125,
+              71.244375,
+              74.724625,
+              78.204875,
+              81.685125,
+              85.165375,
+              88.645625,
+              92.125875,
+              95.606125,
+              99.086375,
+              102.566625,
+              106.046875,
+              109.527125,
+              113.007375,
+              116.487625,
+              119.967875,
+              123.448125,
+              126.928375,
+              130.408625,
+              133.888875,
+              137.369125,
+              140.849375,
+              144.329625,
+              147.809875
+            ],
+            "y": [
+              8,
+              4,
+              1,
+              10,
+              6,
+              3,
+              6,
+              11,
+              5,
+              10,
+              12,
+              15,
+              8,
+              7,
+              11,
+              9,
+              10,
+              7,
+              8,
+              11,
+              17,
+              9,
+              13,
+              13,
+              9,
+              10,
+              14,
+              6,
+              7,
+              4,
+              1,
+              5,
+              2,
+              2,
+              2,
+              5,
+              7,
+              4,
+              5,
+              3
+            ],
+            "type": "bar"
+          }
+        ],
+        "layout": {
+          "template": {
+            "data": {
+              "scatter": [
+                {
+                  "type": "scatter"
+                }
+              ]
+            }
+          },
+          "margin": {
+            "t": 24
+          },
+          "xaxis": {
+            "title": {
+              "text": "Order value"
+            },
+            "automargin": true
+          },
+          "yaxis": {
+            "title": {
+              "text": "rows"
+            },
+            "automargin": true
+          },
+          "bargap": 0
+        }
+      }
+    },
+    {
+      "id": "dist_3",
+      "kind": "bar",
+      "title": "Most common values of delivery time (days)",
+      "caption": "delivery_days: 9 different values; most common '5' (41 rows)",
+      "columns": [
+        "delivery_days"
+      ],
+      "figure": {
+        "data": [
+          {
+            "x": [
+              "5",
+              "9",
+              "7",
+              "1",
+              "3",
+              "2",
+              "4",
+              "6",
+              "8"
+            ],
+            "y": [
+              41,
+              40,
+              38,
+              37,
+              32,
+              32,
+              30,
+              28,
+              22
+            ],
+            "type": "bar"
+          }
+        ],
+        "layout": {
+          "template": {
+            "data": {
+              "scatter": [
+                {
+                  "type": "scatter"
+                }
+              ]
+            }
+          },
+          "margin": {
+            "t": 24
+          },
+          "yaxis": {
+            "title": {
+              "text": "rows"
+            },
+            "automargin": true
+          },
+          "xaxis": {
+            "automargin": true
+          }
+        }
+      }
+    },
+    {
+      "id": "dist_4",
+      "kind": "histogram",
+      "title": "Distribution of customer rating",
+      "caption": "rating: 294 values from 1.4 to 6, median 3.7",
+      "columns": [
+        "rating"
+      ],
+      "figure": {
+        "data": [
+          {
+            "customdata": [
+              [
+                1.4,
+                1.515
+              ],
+              [
+                1.515,
+                1.63
+              ],
+              [
+                1.63,
+                1.745
+              ],
+              [
+                1.745,
+                1.86
+              ],
+              [
+                1.86,
+                1.975
+              ],
+              [
+                1.975,
+                2.09
+              ],
+              [
+                2.09,
+                2.205
+              ],
+              [
+                2.205,
+                2.32
+              ],
+              [
+                2.32,
+                2.435
+              ],
+              [
+                2.435,
+                2.55
+              ],
+              [
+                2.55,
+                2.665
+              ],
+              [
+                2.665,
+                2.78
+              ],
+              [
+                2.78,
+                2.895
+              ],
+              [
+                2.895,
+                3.01
+              ],
+              [
+                3.01,
+                3.125
+              ],
+              [
+                3.125,
+                3.24
+              ],
+              [
+                3.24,
+                3.355
+              ],
+              [
+                3.355,
+                3.47
+              ],
+              [
+                3.47,
+                3.585
+              ],
+              [
+                3.585,
+                3.7
+              ],
+              [
+                3.7,
+                3.815
+              ],
+              [
+                3.815,
+                3.93
+              ],
+              [
+                3.93,
+                4.045
+              ],
+              [
+                4.045,
+                4.16
+              ],
+              [
+                4.16,
+                4.275
+              ],
+              [
+                4.275,
+                4.39
+              ],
+              [
+                4.39,
+                4.505
+              ],
+              [
+                4.505,
+                4.62
+              ],
+              [
+                4.62,
+                4.735
+              ],
+              [
+                4.735,
+                4.85
+              ],
+              [
+                4.85,
+                4.965
+              ],
+              [
+                4.965,
+                5.08
+              ],
+              [
+                5.08,
+                5.195
+              ],
+              [
+                5.195,
+                5.31
+              ],
+              [
+                5.31,
+                5.425
+              ],
+              [
+                5.425,
+                5.54
+              ],
+              [
+                5.54,
+                5.655
+              ],
+              [
+                5.655,
+                5.77
+              ],
+              [
+                5.77,
+                5.885
+              ],
+              [
+                5.885,
+                6.0
+              ]
+            ],
+            "hovertemplate": "%{customdata[0]} to %{customdata[1]}: %{y} rows<extra></extra>",
+            "width": [
+              0.115,
+              0.115,
+              0.115,
+              0.115,
+              0.115,
+              0.115,
+              0.115,
+              0.115,
+              0.115,
+              0.115,
+              0.115,
+              0.115,
+              0.115,
+              0.115,
+              0.115,
+              0.115,
+              0.115,
+              0.115,
+              0.115,
+              0.115,
+              0.115,
+              0.115,
+              0.115,
+              0.115,
+              0.115,
+              0.115,
+              0.115,
+              0.115,
+              0.115,
+              0.115,
+              0.115,
+              0.115,
+              0.115,
+              0.115,
+              0.115,
+              0.115,
+              0.115,
+              0.115,
+              0.115,
+              0.115
+            ],
+            "x": [
+              1.4575,
+              1.5725,
+              1.6875,
+              1.8025,
+              1.9175,
+              2.0325,
+              2.1475,
+              2.2625,
+              2.3775,
+              2.4925,
+              2.6075,
+              2.7225,
+              2.8375,
+              2.9525,
+              3.0675,
+              3.1825,
+              3.2975,
+              3.4125,
+              3.5275,
+              3.6425,
+              3.7575,
+              3.8725,
+              3.9875,
+              4.1025,
+              4.2175,
+              4.3325,
+              4.4475,
+              4.5625,
+              4.6775,
+              4.7925,
+              4.9075,
+              5.0225,
+              5.1375,
+              5.2525,
+              5.3675,
+              5.4825,
+              5.5975,
+              5.7125,
+              5.8275,
+              5.9425
+            ],
+            "y": [
+              6,
+              4,
+              0,
+              2,
+              1,
+              4,
+              4,
+              4,
+              3,
+              8,
+              7,
+              11,
+              4,
+              21,
+              10,
+              14,
+              12,
+              11,
+              8,
+              7,
+              24,
+              9,
+              13,
+              5,
+              6,
+              9,
+              20,
+              7,
+              5,
+              12,
+              9,
+              6,
+              2,
+              11,
+              3,
+              2,
+              2,
+              2,
+              2,
+              4
+            ],
+            "type": "bar"
+          }
+        ],
+        "layout": {
+          "template": {
+            "data": {
+              "scatter": [
+                {
+                  "type": "scatter"
+                }
+              ]
+            }
+          },
+          "margin": {
+            "t": 24
+          },
+          "xaxis": {
+            "title": {
+              "text": "Customer rating"
+            },
+            "automargin": true
+          },
+          "yaxis": {
+            "title": {
+              "text": "rows"
+            },
+            "automargin": true
+          },
+          "bargap": 0
+        }
+      }
+    },
+    {
+      "id": "dist_5",
+      "kind": "bar",
+      "title": "Most common values of refund issued",
+      "caption": "refund_issued: 2 different values; most common 'no' (216 rows)",
+      "columns": [
+        "refund_issued"
+      ],
+      "figure": {
+        "data": [
+          {
+            "x": [
+              "no",
+              "yes"
+            ],
+            "y": [
+              216,
+              84
+            ],
+            "type": "bar"
+          }
+        ],
+        "layout": {
+          "template": {
+            "data": {
+              "scatter": [
+                {
+                  "type": "scatter"
+                }
+              ]
+            }
+          },
+          "margin": {
+            "t": 24
+          },
+          "yaxis": {
+            "title": {
+              "text": "rows"
+            },
+            "automargin": true
+          },
+          "xaxis": {
+            "automargin": true
+          }
+        }
+      }
+    },
+    {
+      "id": "dist_6",
+      "kind": "bar",
+      "title": "Most common values of customer segment",
+      "caption": "customer_segment: 3 different values; most common 'new' (108 rows)",
+      "columns": [
+        "customer_segment"
+      ],
+      "figure": {
+        "data": [
+          {
+            "x": [
+              "new",
+              "vip",
+              "regular"
+            ],
+            "y": [
+              108,
+              106,
+              86
+            ],
+            "type": "bar"
+          }
+        ],
+        "layout": {
+          "template": {
+            "data": {
+              "scatter": [
+                {
+                  "type": "scatter"
+                }
+              ]
+            }
+          },
+          "margin": {
+            "t": 24
+          },
+          "yaxis": {
+            "title": {
+              "text": "rows"
+            },
+            "automargin": true
+          },
+          "xaxis": {
+            "automargin": true
+          }
+        }
+      }
+    },
+    {
+      "id": "dist_7",
+      "kind": "bar",
+      "title": "Most common values of items in basket",
+      "caption": "basket_items: 8 different values; most common '1' (55 rows)",
+      "columns": [
+        "basket_items"
+      ],
+      "figure": {
+        "data": [
+          {
+            "x": [
+              "1",
+              "7",
+              "4",
+              "2",
+              "5",
+              "3",
+              "6",
+              "200"
+            ],
+            "y": [
+              55,
+              43,
+              43,
+              43,
+              42,
+              39,
+              34,
+              1
+            ],
+            "type": "bar"
+          }
+        ],
+        "layout": {
+          "template": {
+            "data": {
+              "scatter": [
+                {
+                  "type": "scatter"
+                }
+              ]
+            }
+          },
+          "margin": {
+            "t": 24
+          },
+          "yaxis": {
+            "title": {
+              "text": "rows"
+            },
+            "automargin": true
+          },
+          "xaxis": {
+            "automargin": true
+          }
+        }
+      }
+    },
+    {
+      "id": "dist_8",
+      "kind": "bar",
+      "title": "Most common values of support calls",
+      "caption": "support_calls: 6 different values; most common '2' (73 rows)",
+      "columns": [
+        "support_calls"
+      ],
+      "figure": {
+        "data": [
+          {
+            "x": [
+              "2",
+              "0",
+              "4",
+              "3",
+              "1",
+              "60"
+            ],
+            "y": [
+              73,
+              63,
+              62,
+              56,
+              45,
+              1
+            ],
+            "type": "bar"
+          }
+        ],
+        "layout": {
+          "template": {
+            "data": {
+              "scatter": [
+                {
+                  "type": "scatter"
+                }
+              ]
+            }
+          },
+          "margin": {
+            "t": 24
+          },
+          "yaxis": {
+            "title": {
+              "text": "rows"
+            },
+            "automargin": true
+          },
+          "xaxis": {
+            "automargin": true
+          }
+        }
+      }
+    },
+    {
+      "id": "dist_9",
+      "kind": "bar",
+      "title": "Most common values of region",
+      "caption": "region: 4 different values; most common 'north' (75 rows)",
+      "columns": [
+        "region"
+      ],
+      "figure": {
+        "data": [
+          {
+            "x": [
+              "north",
+              "east",
+              "west",
+              "south"
+            ],
+            "y": [
+              75,
+              75,
+              75,
+              75
+            ],
+            "type": "bar"
+          }
+        ],
+        "layout": {
+          "template": {
+            "data": {
+              "scatter": [
+                {
+                  "type": "scatter"
+                }
+              ]
+            }
+          },
+          "margin": {
+            "t": 24
+          },
+          "yaxis": {
+            "title": {
+              "text": "rows"
+            },
+            "automargin": true
+          },
+          "xaxis": {
+            "automargin": true
+          }
+        }
+      }
+    },
+    {
+      "id": "dist_10",
+      "kind": "histogram",
+      "title": "Distribution of order value (CAD)",
+      "caption": "order_value_cad: 300 values from 14.17 to 204.9, median 104.2",
+      "columns": [
+        "order_value_cad"
+      ],
+      "figure": {
+        "data": [
+          {
+            "customdata": [
+              [
+                14.17,
+                18.93775
+              ],
+              [
+                18.93775,
+                23.7055
+              ],
+              [
+                23.7055,
+                28.47325
+              ],
+              [
+                28.47325,
+                33.241
+              ],
+              [
+                33.241,
+                38.00875
+              ],
+              [
+                38.00875,
+                42.7765
+              ],
+              [
+                42.7765,
+                47.54425
+              ],
+              [
+                47.54425,
+                52.312
+              ],
+              [
+                52.312,
+                57.07975
+              ],
+              [
+                57.07975,
+                61.8475
+              ],
+              [
+                61.8475,
+                66.61525
+              ],
+              [
+                66.61525,
+                71.383
+              ],
+              [
+                71.383,
+                76.15075
+              ],
+              [
+                76.15075,
+                80.9185
+              ],
+              [
+                80.9185,
+                85.68625
+              ],
+              [
+                85.68625,
+                90.454
+              ],
+              [
+                90.454,
+                95.22175
+              ],
+              [
+                95.22175,
+                99.9895
+              ],
+              [
+                99.9895,
+                104.75725
+              ],
+              [
+                104.75725,
+                109.525
+              ],
+              [
+                109.525,
+                114.29275
+              ],
+              [
+                114.29275,
+                119.0605
+              ],
+              [
+                119.0605,
+                123.82825
+              ],
+              [
+                123.82825,
+                128.596
+              ],
+              [
+                128.596,
+                133.36375
+              ],
+              [
+                133.36375,
+                138.1315
+              ],
+              [
+                138.1315,
+                142.89925
+              ],
+              [
+                142.89925,
+                147.667
+              ],
+              [
+                147.667,
+                152.43475
+              ],
+              [
+                152.43475,
+                157.2025
+              ],
+              [
+                157.2025,
+                161.97025
+              ],
+              [
+                161.97025,
+                166.738
+              ],
+              [
+                166.738,
+                171.50575
+              ],
+              [
+                171.50575,
+                176.2735
+              ],
+              [
+                176.2735,
+                181.04125
+              ],
+              [
+                181.04125,
+                185.809
+              ],
+              [
+                185.809,
+                190.57675
+              ],
+              [
+                190.57675,
+                195.3445
+              ],
+              [
+                195.3445,
+                200.11225
+              ],
+              [
+                200.11225,
+                204.88
+              ]
+            ],
+            "hovertemplate": "%{customdata[0]} to %{customdata[1]}: %{y} rows<extra></extra>",
+            "width": [
+              4.76775,
+              4.76775,
+              4.76775,
+              4.76775,
+              4.76775,
+              4.76775,
+              4.76775,
+              4.76775,
+              4.76775,
+              4.76775,
+              4.76775,
+              4.76775,
+              4.76775,
+              4.76775,
+              4.76775,
+              4.76775,
+              4.76775,
+              4.76775,
+              4.76775,
+              4.76775,
+              4.76775,
+              4.76775,
+              4.76775,
+              4.76775,
+              4.76775,
+              4.76775,
+              4.76775,
+              4.76775,
+              4.76775,
+              4.76775,
+              4.76775,
+              4.76775,
+              4.76775,
+              4.76775,
+              4.76775,
+              4.76775,
+              4.76775,
+              4.76775,
+              4.76775,
+              4.76775
+            ],
+            "x": [
+              16.553875,
+              21.321625,
+              26.089375,
+              30.857125,
+              35.624875,
+              40.392625,
+              45.160375,
+              49.928125,
+              54.695875,
+              59.463625,
+              64.231375,
+              68.999125,
+              73.766875,
+              78.534625,
+              83.302375,
+              88.070125,
+              92.837875,
+              97.605625,
+              102.373375,
+              107.141125,
+              111.908875,
+              116.676625,
+              121.444375,
+              126.212125,
+              130.979875,
+              135.747625,
+              140.515375,
+              145.283125,
+              150.050875,
+              154.818625,
+              159.586375,
+              164.354125,
+              169.121875,
+              173.889625,
+              178.657375,
+              183.425125,
+              188.192875,
+              192.960625,
+              197.728375,
+              202.496125
+            ],
+            "y": [
+              8,
+              4,
+              1,
+              10,
+              6,
+              3,
+              6,
+              11,
+              5,
+              10,
+              12,
+              15,
+              8,
+              7,
+              11,
+              9,
+              10,
+              7,
+              8,
+              11,
+              17,
+              9,
+              13,
+              13,
+              9,
+              10,
+              14,
+              6,
+              7,
+              4,
+              1,
+              5,
+              2,
+              2,
+              2,
+              5,
+              7,
+              4,
+              5,
+              3
+            ],
+            "type": "bar"
+          }
+        ],
+        "layout": {
+          "template": {
+            "data": {
+              "scatter": [
+                {
+                  "type": "scatter"
+                }
+              ]
+            }
+          },
+          "margin": {
+            "t": 24
+          },
+          "xaxis": {
+            "title": {
+              "text": "Order value (CAD)"
+            },
+            "automargin": true
+          },
+          "yaxis": {
+            "title": {
+              "text": "rows"
+            },
+            "automargin": true
+          },
+          "bargap": 0
+        }
+      }
+    },
+    {
+      "id": "dist_11",
+      "kind": "bar",
+      "title": "Most common values of payment method",
+      "caption": "payment_method: 2 different values; most common 'card' (152 rows)",
+      "columns": [
+        "payment_method"
+      ],
+      "figure": {
+        "data": [
+          {
+            "x": [
+              "card",
+              "cash"
+            ],
+            "y": [
+              152,
+              148
+            ],
+            "type": "bar"
+          }
+        ],
+        "layout": {
+          "template": {
+            "data": {
+              "scatter": [
+                {
+                  "type": "scatter"
+                }
+              ]
+            }
+          },
+          "margin": {
+            "t": 24
+          },
+          "yaxis": {
+            "title": {
+              "text": "rows"
+            },
+            "automargin": true
+          },
+          "xaxis": {
+            "automargin": true
+          }
+        }
+      }
+    },
+    {
+      "id": "dist_12",
+      "kind": "histogram",
+      "title": "Distribution of outdoor temperature (°C)",
+      "caption": "outdoor_temp_c: 300 values from -15 to 35, median 11.35",
+      "columns": [
+        "outdoor_temp_c"
+      ],
+      "figure": {
+        "data": [
+          {
+            "customdata": [
+              [
+                -15.0,
+                -13.75
+              ],
+              [
+                -13.75,
+                -12.5
+              ],
+              [
+                -12.5,
+                -11.25
+              ],
+              [
+                -11.25,
+                -10.0
+              ],
+              [
+                -10.0,
+                -8.75
+              ],
+              [
+                -8.75,
+                -7.5
+              ],
+              [
+                -7.5,
+                -6.25
+              ],
+              [
+                -6.25,
+                -5.0
+              ],
+              [
+                -5.0,
+                -3.75
+              ],
+              [
+                -3.75,
+                -2.5
+              ],
+              [
+                -2.5,
+                -1.25
+              ],
+              [
+                -1.25,
+                0.0
+              ],
+              [
+                0.0,
+                1.25
+              ],
+              [
+                1.25,
+                2.5
+              ],
+              [
+                2.5,
+                3.75
+              ],
+              [
+                3.75,
+                5.0
+              ],
+              [
+                5.0,
+                6.25
+              ],
+              [
+                6.25,
+                7.5
+              ],
+              [
+                7.5,
+                8.75
+              ],
+              [
+                8.75,
+                10.0
+              ],
+              [
+                10.0,
+                11.25
+              ],
+              [
+                11.25,
+                12.5
+              ],
+              [
+                12.5,
+                13.75
+              ],
+              [
+                13.75,
+                15.0
+              ],
+              [
+                15.0,
+                16.25
+              ],
+              [
+                16.25,
+                17.5
+              ],
+              [
+                17.5,
+                18.75
+              ],
+              [
+                18.75,
+                20.0
+              ],
+              [
+                20.0,
+                21.25
+              ],
+              [
+                21.25,
+                22.5
+              ],
+              [
+                22.5,
+                23.75
+              ],
+              [
+                23.75,
+                25.0
+              ],
+              [
+                25.0,
+                26.25
+              ],
+              [
+                26.25,
+                27.5
+              ],
+              [
+                27.5,
+                28.75
+              ],
+              [
+                28.75,
+                30.0
+              ],
+              [
+                30.0,
+                31.25
+              ],
+              [
+                31.25,
+                32.5
+              ],
+              [
+                32.5,
+                33.75
+              ],
+              [
+                33.75,
+                35.0
+              ]
+            ],
+            "hovertemplate": "%{customdata[0]} to %{customdata[1]}: %{y} rows<extra></extra>",
+            "width": [
+              1.25,
+              1.25,
+              1.25,
+              1.25,
+              1.25,
+              1.25,
+              1.25,
+              1.25,
+              1.25,
+              1.25,
+              1.25,
+              1.25,
+              1.25,
+              1.25,
+              1.25,
+              1.25,
+              1.25,
+              1.25,
+              1.25,
+              1.25,
+              1.25,
+              1.25,
+              1.25,
+              1.25,
+              1.25,
+              1.25,
+              1.25,
+              1.25,
+              1.25,
+              1.25,
+              1.25,
+              1.25,
+              1.25,
+              1.25,
+              1.25,
+              1.25,
+              1.25,
+              1.25,
+              1.25,
+              1.25
+            ],
+            "x": [
+              -14.375,
+              -13.125,
+              -11.875,
+              -10.625,
+              -9.375,
+              -8.125,
+              -6.875,
+              -5.625,
+              -4.375,
+              -3.125,
+              -1.875,
+              -0.625,
+              0.625,
+              1.875,
+              3.125,
+              4.375,
+              5.625,
+              6.875,
+              8.125,
+              9.375,
+              10.625,
+              11.875,
+              13.125,
+              14.375,
+              15.625,
+              16.875,
+              18.125,
+              19.375,
+              20.625,
+              21.875,
+              23.125,
+              24.375,
+              25.625,
+              26.875,
+              28.125,
+              29.375,
+              30.625,
+              31.875,
+              33.125,
+              34.375
+            ],
+            "y": [
+              10,
+              9,
+              4,
+              4,
+              7,
+              9,
+              8,
+              5,
+              5,
+              6,
+              5,
+              13,
+              8,
+              8,
+              10,
+              4,
+              8,
+              4,
+              10,
+              10,
+              3,
+              10,
+              3,
+              8,
+              12,
+              10,
+              5,
+              9,
+              4,
+              8,
+              8,
+              12,
+              4,
+              9,
+              6,
+              3,
+              8,
+              9,
+              11,
+              11
+            ],
+            "type": "bar"
+          }
+        ],
+        "layout": {
+          "template": {
+            "data": {
+              "scatter": [
+                {
+                  "type": "scatter"
+                }
+              ]
+            }
+          },
+          "margin": {
+            "t": 24
+          },
+          "xaxis": {
+            "title": {
+              "text": "Outdoor temperature (°C)"
+            },
+            "automargin": true
+          },
+          "yaxis": {
+            "title": {
+              "text": "rows"
+            },
+            "automargin": true
+          },
+          "bargap": 0
+        }
+      }
+    },
+    {
+      "id": "dist_13",
+      "kind": "histogram",
+      "title": "Distribution of shipping cost",
+      "caption": "shipping_cost: 300 values from 5.05 to 12.42, median 7.415",
+      "columns": [
+        "shipping_cost"
+      ],
+      "figure": {
+        "data": [
+          {
+            "customdata": [
+              [
+                5.05,
+                5.164903
+              ],
+              [
+                5.164903,
+                5.28242
+              ],
+              [
+                5.28242,
+                5.40261
+              ],
+              [
+                5.40261,
+                5.525536
+              ],
+              [
+                5.525536,
+                5.651258
+              ],
+              [
+                5.651258,
+                5.779841
+              ],
+              [
+                5.779841,
+                5.91135
+              ],
+              [
+                5.91135,
+                6.045851
+              ],
+              [
+                6.045851,
+                6.183412
+              ],
+              [
+                6.183412,
+                6.324103
+              ],
+              [
+                6.324103,
+                6.467995
+              ],
+              [
+                6.467995,
+                6.615161
+              ],
+              [
+                6.615161,
+                6.765676
+              ],
+              [
+                6.765676,
+                6.919615
+              ],
+              [
+                6.919615,
+                7.077057
+              ],
+              [
+                7.077057,
+                7.238081
+              ],
+              [
+                7.238081,
+                7.402769
+              ],
+              [
+                7.402769,
+                7.571204
+              ],
+              [
+                7.571204,
+                7.743472
+              ],
+              [
+                7.743472,
+                7.919659
+              ],
+              [
+                7.919659,
+                8.099855
+              ],
+              [
+                8.099855,
+                8.284151
+              ],
+              [
+                8.284151,
+                8.47264
+              ],
+              [
+                8.47264,
+                8.665418
+              ],
+              [
+                8.665418,
+                8.862582
+              ],
+              [
+                8.862582,
+                9.064232
+              ],
+              [
+                9.064232,
+                9.27047
+              ],
+              [
+                9.27047,
+                9.481401
+              ],
+              [
+                9.481401,
+                9.697132
+              ],
+              [
+                9.697132,
+                9.91777
+              ],
+              [
+                9.91777,
+                10.143429
+              ],
+              [
+                10.143429,
+                10.374222
+              ],
+              [
+                10.374222,
+                10.610267
+              ],
+              [
+                10.610267,
+                10.851682
+              ],
+              [
+                10.851682,
+                11.09859
+              ],
+              [
+                11.09859,
+                11.351116
+              ],
+              [
+                11.351116,
+                11.609388
+              ],
+              [
+                11.609388,
+                11.873536
+              ],
+              [
+                11.873536,
+                12.143695
+              ],
+              [
+                12.143695,
+                12.42
+              ]
+            ],
+            "hovertemplate": "%{customdata[0]} to %{customdata[1]}: %{y} rows<extra></extra>",
+            "width": [
+              0.114903,
+              0.117517,
+              0.120191,
+              0.122926,
+              0.125722,
+              0.128583,
+              0.131509,
+              0.134501,
+              0.137561,
+              0.140691,
+              0.143892,
+              0.147166,
+              0.150515,
+              0.153939,
+              0.157442,
+              0.161024,
+              0.164688,
+              0.168435,
+              0.172267,
+              0.176187,
+              0.180196,
+              0.184296,
+              0.188489,
+              0.192778,
+              0.197164,
+              0.20165,
+              0.206238,
+              0.210931,
+              0.21573,
+              0.220639,
+              0.225659,
+              0.230793,
+              0.236045,
+              0.241415,
+              0.246908,
+              0.252526,
+              0.258272,
+              0.264148,
+              0.270158,
+              0.276305
+            ],
+            "x": [
+              5.107128,
+              5.223331,
+              5.342177,
+              5.463727,
+              5.588043,
+              5.715188,
+              5.845226,
+              5.978222,
+              6.114244,
+              6.253362,
+              6.395644,
+              6.541164,
+              6.689995,
+              6.842213,
+              6.997894,
+              7.157117,
+              7.319962,
+              7.486513,
+              7.656854,
+              7.83107,
+              8.00925,
+              8.191485,
+              8.377865,
+              8.568487,
+              8.763445,
+              8.96284,
+              9.166771,
+              9.375343,
+              9.58866,
+              9.80683,
+              10.029965,
+              10.258177,
+              10.491581,
+              10.730296,
+              10.974442,
+              11.224143,
+              11.479526,
+              11.740719,
+              12.007856,
+              12.28107
+            ],
+            "y": [
+              3,
+              8,
+              4,
+              11,
+              9,
+              8,
+              9,
+              11,
+              8,
+              6,
+              11,
+              10,
+              14,
+              18,
+              7,
+              4,
+              8,
+              12,
+              7,
+              5,
+              6,
+              7,
+              4,
+              6,
+              8,
+              10,
+              1,
+              11,
+              8,
+              4,
+              8,
+              2,
+              3,
+              9,
+              9,
+              11,
+              7,
+              7,
+              4,
+              2
+            ],
+            "type": "bar"
+          }
+        ],
+        "layout": {
+          "template": {
+            "data": {
+              "scatter": [
+                {
+                  "type": "scatter"
+                }
+              ]
+            }
+          },
+          "margin": {
+            "t": 24
+          },
+          "xaxis": {
+            "title": {
+              "text": "Shipping cost"
+            },
+            "type": "log",
+            "automargin": true
+          },
+          "yaxis": {
+            "title": {
+              "text": "rows"
+            },
+            "automargin": true
+          },
+          "bargap": 0
+        }
+      }
+    },
+    {
+      "id": "dist_14",
+      "kind": "histogram",
+      "title": "Distribution of loyalty points",
+      "caption": "loyalty_points: 20 values from 19 to 491, median 254",
+      "columns": [
+        "loyalty_points"
+      ],
+      "figure": {
+        "data": [
+          {
+            "customdata": [
+              [
+                19.0,
+                30.8
+              ],
+              [
+                30.8,
+                42.6
+              ],
+              [
+                42.6,
+                54.4
+              ],
+              [
+                54.4,
+                66.2
+              ],
+              [
+                66.2,
+                78.0
+              ],
+              [
+                78.0,
+                89.8
+              ],
+              [
+                89.8,
+                101.6
+              ],
+              [
+                101.6,
+                113.4
+              ],
+              [
+                113.4,
+                125.2
+              ],
+              [
+                125.2,
+                137.0
+              ],
+              [
+                137.0,
+                148.8
+              ],
+              [
+                148.8,
+                160.6
+              ],
+              [
+                160.6,
+                172.4
+              ],
+              [
+                172.4,
+                184.2
+              ],
+              [
+                184.2,
+                196.0
+              ],
+              [
+                196.0,
+                207.8
+              ],
+              [
+                207.8,
+                219.6
+              ],
+              [
+                219.6,
+                231.4
+              ],
+              [
+                231.4,
+                243.2
+              ],
+              [
+                243.2,
+                255.0
+              ],
+              [
+                255.0,
+                266.8
+              ],
+              [
+                266.8,
+                278.6
+              ],
+              [
+                278.6,
+                290.4
+              ],
+              [
+                290.4,
+                302.2
+              ],
+              [
+                302.2,
+                314.0
+              ],
+              [
+                314.0,
+                325.8
+              ],
+              [
+                325.8,
+                337.6
+              ],
+              [
+                337.6,
+                349.4
+              ],
+              [
+                349.4,
+                361.2
+              ],
+              [
+                361.2,
+                373.0
+              ],
+              [
+                373.0,
+                384.8
+              ],
+              [
+                384.8,
+                396.6
+              ],
+              [
+                396.6,
+                408.4
+              ],
+              [
+                408.4,
+                420.2
+              ],
+              [
+                420.2,
+                432.0
+              ],
+              [
+                432.0,
+                443.8
+              ],
+              [
+                443.8,
+                455.6
+              ],
+              [
+                455.6,
+                467.4
+              ],
+              [
+                467.4,
+                479.2
+              ],
+              [
+                479.2,
+                491.0
+              ]
+            ],
+            "hovertemplate": "%{customdata[0]} to %{customdata[1]}: %{y} rows<extra></extra>",
+            "width": [
+              11.8,
+              11.8,
+              11.8,
+              11.8,
+              11.8,
+              11.8,
+              11.8,
+              11.8,
+              11.8,
+              11.8,
+              11.8,
+              11.8,
+              11.8,
+              11.8,
+              11.8,
+              11.8,
+              11.8,
+              11.8,
+              11.8,
+              11.8,
+              11.8,
+              11.8,
+              11.8,
+              11.8,
+              11.8,
+              11.8,
+              11.8,
+              11.8,
+              11.8,
+              11.8,
+              11.8,
+              11.8,
+              11.8,
+              11.8,
+              11.8,
+              11.8,
+              11.8,
+              11.8,
+              11.8,
+              11.8
+            ],
+            "x": [
+              24.9,
+              36.7,
+              48.5,
+              60.3,
+              72.1,
+              83.9,
+              95.7,
+              107.5,
+              119.3,
+              131.1,
+              142.9,
+              154.7,
+              166.5,
+              178.3,
+              190.1,
+              201.9,
+              213.7,
+              225.5,
+              237.3,
+              249.1,
+              260.9,
+              272.7,
+              284.5,
+              296.3,
+              308.1,
+              319.9,
+              331.7,
+              343.5,
+              355.3,
+              367.1,
+              378.9,
+              390.7,
+              402.5,
+              414.3,
+              426.1,
+              437.9,
+              449.7,
+              461.5,
+              473.3,
+              485.1
+            ],
+            "y": [
+              2,
+              0,
+              1,
+              0,
+              0,
+              0,
+              0,
+              1,
+              1,
+              0,
+              1,
+              0,
+              0,
+              0,
+              0,
+              1,
+              0,
+              2,
+              0,
+              1,
+              1,
+              1,
+              0,
+              0,
+              1,
+              1,
+              0,
+              1,
+              1,
+              0,
+              1,
+              0,
+              0,
+              0,
+              0,
+              1,
+              1,
+              0,
+              0,
+              1
+            ],
+            "type": "bar"
+          }
+        ],
+        "layout": {
+          "template": {
+            "data": {
+              "scatter": [
+                {
+                  "type": "scatter"
+                }
+              ]
+            }
+          },
+          "margin": {
+            "t": 24
+          },
+          "xaxis": {
+            "title": {
+              "text": "Loyalty points"
+            },
+            "automargin": true
+          },
+          "yaxis": {
+            "title": {
+              "text": "rows"
+            },
+            "automargin": true
+          },
+          "bargap": 0
+        }
+      }
+    },
+    {
+      "id": "dist_15",
+      "kind": "bar",
+      "title": "Most common values of gift wrap",
+      "caption": "gift_wrap: 1 different values; most common 'no' (300 rows)",
+      "columns": [
+        "gift_wrap"
+      ],
+      "figure": {
+        "data": [
+          {
+            "x": [
+              "no"
+            ],
+            "y": [
+              300
+            ],
+            "type": "bar"
+          }
+        ],
+        "layout": {
+          "template": {
+            "data": {
+              "scatter": [
+                {
+                  "type": "scatter"
+                }
+              ]
+            }
+          },
+          "margin": {
+            "t": 24
+          },
+          "yaxis": {
+            "title": {
+              "text": "rows"
+            },
+            "automargin": true
+          },
+          "xaxis": {
+            "automargin": true
+          }
+        }
+      }
+    }
+  ],
+  "suggestions": {
+    "section": "models",
+    "hypotheses": [
+      {
+        "number": 1,
+        "statement": "Orders that take longer to arrive are more likely to be returned.",
+        "how_to_check": "Split orders into delivery_days above versus at or below the median 5. Compare the share with returned = 'yes' in each group using a chi-square test. Then fit a simple logistic model of returned on delivery_days to see whether the return chance rises steadily with each extra day."
+      },
+      {
+        "number": 2,
+        "statement": "Low ratings may signal a return even when delivery time is the same, not only because slow orders get rated lower.",
+        "how_to_check": "Ratings above a five-point scale need checking first, since the rating maximum is 6. Then fit a logistic model of returned on delivery_days and rating together. See whether rating still matters once delivery_days is included. Also compare mean rating for returned 'yes' versus 'no' within each delivery_days value."
+      },
+      {
+        "number": 3,
+        "statement": "The share of orders returned may change over the months covered by the file.",
+        "how_to_check": "Convert order_date to a date and group orders by month. Plot the share with returned = 'yes' per month, and test for a trend, for example with a logistic model of returned on month number. A clear trend would mean training should use earlier orders and testing later ones."
+      }
+    ],
+    "models": [
+      {
+        "number": 1,
+        "display_name": "Logistic regression",
+        "class_name": "LogisticRegression",
+        "why": "A clear baseline for the 'yes' class (84 of 300 rows). Use balanced class weights and scaled inputs. Use regularisation, because delivery_days and rating overlap (-0.72) and customer_segment overlaps payment_method. Leave out refund_issued, order_value_cad, loyalty_points, gift_wrap, notes and order_id. Cap basket_items and support_calls. Judge on recall, precision and F-score for 'yes'."
+      },
+      {
+        "number": 2,
+        "display_name": "Hist gradient boosting",
+        "class_name": "HistGradientBoostingClassifier",
+        "why": "Handles the few missing ratings, the extreme basket_items and support_calls values, and curved links such as outdoor_temp_c with shipping_cost, without scaling. Use balanced class weights or sample weights for the 'yes' class. Exclude refund_issued, order_value_cad and loyalty_points. Use stratified or time-ordered splits and compare its F-score for 'yes' against the logistic baseline."
+      },
+      {
+        "number": 3,
+        "display_name": "Random forest",
+        "class_name": "RandomForestClassifier",
+        "why": "Robust to the outliers and the overlap between delivery_days and rating. Its feature importances help confirm whether delivery_days and rating dominate. Set class_weight to balanced and fill the few missing ratings first. Drop refund_issued, order_value_cad, loyalty_points, gift_wrap, notes and order_id. Evaluate with stratified cross-validation on recall and F-score for 'yes'."
+      }
+    ],
+    "readiness": {
+      "level": "cautions",
+      "reasons": [],
+      "cautions": [
+        "Leave out refund_issued, which restates the target, and keep only one of order_value and order_value_cad.",
+        "Check the rating maximum of 6 and the extreme basket_items and support_calls rows before training.",
+        "Orders are dated, so a time-based split may be needed if return behaviour shifts across the months."
+      ]
+    },
+    "choose_target_hint": false,
+    "hypotheses_asked": null,
+    "models_asked": null
+  },
+  "loading_notes": [],
+  "pdf_available": true
+}
