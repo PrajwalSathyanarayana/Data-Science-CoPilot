@@ -6,7 +6,7 @@ The React frontend for Strata. It talks only to the Strata API (`/api/...`) and 
 
 ```bash
 npm install
-npm run dev        # http://localhost:5173 (the API is expected on http://localhost:8000)
+npm run dev        # http://localhost:5173 (the API is expected on http://localhost:5000)
 ```
 
 ## Sign-in (optional in development)
