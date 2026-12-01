@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { Link, NavLink } from 'react-router'
 
+import { useAuth } from '@/features/auth/context'
+
 import { Logo } from './Logo'
 import { ThemeToggle } from './ThemeToggle'
 
@@ -17,6 +19,7 @@ const linkClass = ({ isActive }: { isActive: boolean }) =>
 // The top bar on every page. On narrow screens the page links fold into a menu button.
 export function Header() {
   const [menuOpen, setMenuOpen] = useState(false)
+  const auth = useAuth()
 
   return (
     <header className="border-b border-line bg-bg">
@@ -35,12 +38,35 @@ export function Header() {
         </nav>
         <div className="ml-auto flex items-center gap-2">
           <ThemeToggle />
-          <Link
-            to="/signin"
-            className="inline-flex min-h-11 items-center rounded-[10px] border border-line-strong px-4 text-[15px] font-medium text-text no-underline hover:bg-raised"
-          >
-            Sign in
-          </Link>
+          {auth.viewer === 'guest' && (
+            <>
+              <span className="hidden rounded-full border border-line-strong px-2.5 py-1 text-[13px] text-muted sm:inline">
+                Guest
+              </span>
+              <Link
+                to="/signin?mode=signup"
+                className="inline-flex min-h-11 items-center rounded-[10px] bg-primary px-4 text-[15px] font-semibold text-on-primary no-underline"
+              >
+                Sign up
+              </Link>
+            </>
+          )}
+          {auth.viewer === 'account' && (
+            <Link
+              to="/account"
+              className="inline-flex min-h-11 items-center rounded-[10px] border border-line-strong px-4 text-[15px] font-medium text-text no-underline hover:bg-raised"
+            >
+              Account
+            </Link>
+          )}
+          {auth.viewer === 'none' && (
+            <Link
+              to="/signin"
+              className="inline-flex min-h-11 items-center rounded-[10px] border border-line-strong px-4 text-[15px] font-medium text-text no-underline hover:bg-raised"
+            >
+              Sign in
+            </Link>
+          )}
           <button
             type="button"
             onClick={() => setMenuOpen((open) => !open)}
