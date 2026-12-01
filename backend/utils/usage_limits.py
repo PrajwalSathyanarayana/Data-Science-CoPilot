@@ -30,7 +30,7 @@ MESSAGES = {
     "network_guests": "Many free reports have been made from your network today. Sign up, or try again tomorrow.",
     "daily": f"You've used today's {_PER_DAY}. You can start another tomorrow (the count resets at midnight UTC).",
     "monthly": f"You've used this month's {USER_REPORTS_PER_MONTH} reports. They reset on the 1st.",
-    "site_paused": "Strata has reached its free limit for this month. Reports reopen on the 1st.",
+    "site_paused": "Strata has reached its free limit for this month. New analyses reopen on the 1st; your reports and downloads still work.",
 }
 WARNING_BANNER = "Only a few reports are left this month."
 
