@@ -9,6 +9,8 @@ npm install
 npm run dev        # http://localhost:5173 (the API is expected on http://localhost:5000)
 ```
 
+For an API on another address, set `STRATA_API_URL` before starting, e.g. `STRATA_API_URL=http://localhost:5001`.
+
 ## Sign-in (optional in development)
 
 Without settings the site runs in open mode, like the API in development: no sign-in, no limits. To use the real
@@ -37,9 +39,11 @@ GitHub Actions runs all of them on every push.
 
 - `src/app/`: entry point, routes, providers
 - `src/pages/`: one file per page
-- `src/features/`: each page's parts (upload, home, ...)
+- `src/features/`: each page's parts (upload, home, analyze, auth, report)
 - `src/api/`: calls to the Strata API; every answer is checked against a Zod schema before a page uses it
-- `src/test/`: test setup, and a stand-in API (MSW) so tests never reach anything real
+- `src/test/`: test setup, a stand-in API (MSW) so tests never reach anything real, and a stand-in for the charting
+  library (jsdom can't draw)
+- `src/test/fixtures/`: real finished reports, saved by `python -m scripts.make_frontend_fixtures`; only tests use them
 - `src/components/`: shared pieces (top bar, footer, logo, light/dark switch)
 - `src/lib/`: helpers
 - `src/styles/index.css`: the colour tokens for light and dark; components use the token names, never raw colours

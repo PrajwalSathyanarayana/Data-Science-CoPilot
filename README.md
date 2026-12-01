@@ -198,10 +198,10 @@ strata/
 │   └── src/
 │       ├── app/                     entry point, routes, providers
 │       ├── pages/                   one file per page
-│       ├── features/                each page's parts: upload, home, analyze, auth (report, account... to come)
+│       ├── features/                each page's parts: upload, home, analyze, auth, report (account... to come)
 │       ├── api/                     calls to the API, every answer checked with Zod
 │       ├── components/              shared pieces: top bar, footer, logo, light/dark switch
-│       ├── lib/                     helpers (light/dark choice)
+│       ├── lib/                     helpers (light/dark choice, screen size)
 │       ├── styles/                  colour tokens for light and dark
 │       └── assets/brand/            logo, mark and chatbot icon
 ├── supabase/
@@ -209,6 +209,7 @@ strata/
 ├── scripts/
 │   ├── analyze_file.py              runs one file through the whole system (developer tool)
 │   ├── generate_sample_data.py      builds the sample datasets
+│   ├── make_frontend_fixtures.py    saves finished reports as test data for the website
 │   └── smoke/                       one smoke script per module, printing expected vs actual
 ├── tests/                           unit and regression tests, and the sample datasets
 ├── legal/                           privacy policy and terms of service
