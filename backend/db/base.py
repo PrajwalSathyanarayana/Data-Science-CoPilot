@@ -60,6 +60,8 @@ class AccountsDatabase(Protocol):
     # --- sign-ins (Supabase Auth, through its admin API with the same secret key) ---
     def user_is_guest(self, user_id: str) -> Optional[bool]:
         """True for a guest's anonymous sign-in, False for an account, None if there is no such sign-in."""
+    def user_has_two_step(self, user_id: str) -> bool:
+        """Whether the account has a confirmed authenticator app (two-step sign-in on)."""
     def user_email(self, user_id: str) -> Optional[str]:
         """The account's email address, or None (no such sign-in, or a provider that shared none)."""
     def stale_guests(self, older_than: datetime) -> List[str]:

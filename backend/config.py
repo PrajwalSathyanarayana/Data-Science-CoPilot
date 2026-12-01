@@ -197,6 +197,9 @@ NETWORK_EVENTS_KEEP_DAYS = 31 # scrambled network records are deleted after this
 GUEST_REPORT_KEEP_DAYS = 7 # a guest's report is deleted this long after it was made, unless they sign up first
 CLEANUP_EVERY_SECONDS = 3600 # how often the server deletes expired guest reports, old network records and previews
 CLEANUP_FIRST_RUN_SECONDS = 60 # the first clean-up after the server starts
+# Whether an account has two-step sign-in on is remembered this long, so a report's status checks every 2 seconds
+# don't each ask Supabase. Turning it on takes effect for this server within this time
+TWO_STEP_CHECK_SECONDS = 300
 # Supabase (accounts, database). All three set = accounts on; none set = open mode (development only).
 # The secret key skips every access rule: it stays on the server, never in the website or a commit
 SUPABASE_URL = os.getenv("SUPABASE_URL", default="")

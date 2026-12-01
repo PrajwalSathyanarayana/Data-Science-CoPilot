@@ -51,7 +51,8 @@ class SupabaseAuthenticator:
             return None
         if claims.get("role") != SIGNED_IN_ROLE:
             return None
-        return Identity(user_id=str(claims["sub"]), is_guest=bool(claims.get("is_anonymous", False)))
+        return Identity(user_id=str(claims["sub"]), is_guest=bool(claims.get("is_anonymous", False)),
+                        two_step_passed=claims.get("aal") == "aal2")
 
     def _from_sign_in_service(self, token: str) -> Optional[Identity]:
         try:
@@ -65,4 +66,7 @@ class SupabaseAuthenticator:
         user = response.json()
         if user.get("role") != SIGNED_IN_ROLE or not user.get("id"):
             return None
-        return Identity(user_id=str(user["id"]), is_guest=bool(user.get("is_anonymous", False)))
+        # The sign-in service has just confirmed the token, so its own claims can be read for the steps passed
+        claims = jwt.decode(token, options={"verify_signature": False})
+        return Identity(user_id=str(user["id"]), is_guest=bool(user.get("is_anonymous", False)),
+                        two_step_passed=claims.get("aal") == "aal2")

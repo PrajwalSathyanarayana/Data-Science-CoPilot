@@ -199,6 +199,11 @@ class SupabaseDatabase:
         user = self._user(user_id)
         return bool(user.get("is_anonymous", False)) if user is not None else None
 
+    def user_has_two_step(self, user_id: str) -> bool:
+        user = self._user(user_id)
+        factors = (user or {}).get("factors") or []
+        return any(f.get("status") == "verified" for f in factors if isinstance(f, dict))
+
     def user_email(self, user_id: str) -> Optional[str]:
         user = self._user(user_id)
         return (user.get("email") or None) if user is not None else None

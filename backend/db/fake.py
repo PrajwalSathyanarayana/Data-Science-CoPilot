@@ -29,17 +29,22 @@ class FakeDatabase:
     # --- sign-ins ---
 
     def add_user(self, user_id: str, is_guest: bool, email: Optional[str] = None,
-                 created_at: Optional[datetime] = None) -> None:
+                 created_at: Optional[datetime] = None, two_step: bool = False) -> None:
         """For tests: a sign-in, as Supabase Auth would have it. Adding an existing ID changes it (a guest who
         signed up keeps their ID and when it was made)."""
         with self._lock:
             made = self._users.get(user_id, {}).get("created_at") or created_at or _now()
-            self._users[user_id] = {"is_guest": is_guest, "email": email, "created_at": made}
+            self._users[user_id] = {"is_guest": is_guest, "email": email, "created_at": made, "two_step": two_step}
 
     def user_is_guest(self, user_id: str) -> Optional[bool]:
         with self._lock:
             user = self._users.get(user_id)
             return user["is_guest"] if user is not None else None
+
+    def user_has_two_step(self, user_id: str) -> bool:
+        with self._lock:
+            user = self._users.get(user_id)
+            return bool(user and user.get("two_step"))
 
     def user_email(self, user_id: str) -> Optional[str]:
         with self._lock:

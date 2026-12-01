@@ -8,6 +8,9 @@ cost and outcome are recorded, with a refund if the failure was ours.
 Every account passes the sign-up checks once. Supabase asks the server before creating one; a guest who turns
 their sign-in into an account isn't a new account, so they're checked when they first start an analysis as one.
 
+An account with two-step sign-in on must have passed the code step: Supabase marks each sign-in with the steps it
+passed ("aal1" password only, "aal2" with the code), and an "aal1" sign-in to such an account is refused.
+
 A guest's report expires GUEST_REPORT_KEEP_DAYS after it was made. Signing up turns the guest's sign-in into an
 account with the same ID; the first request the server sees from it as an account removes the expiry.
 
@@ -15,13 +18,14 @@ When no account system is configured (local development and the existing tests),
 sign-in and no limits. The app refuses to start that way in production.
 """
 import logging
+import time
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
-from typing import Any, Callable, Dict, List, Optional, Protocol, Set
+from typing import Any, Callable, Dict, List, Optional, Protocol, Set, Tuple
 
 from fastapi import HTTPException, Request
 
-from ..config import GUEST_REPORT_KEEP_DAYS
+from ..config import GUEST_REPORT_KEEP_DAYS, TWO_STEP_CHECK_SECONDS
 from ..db import AccountsDatabase, FailureKind, ReportRecord
 from ..models import AnalysisRun
 from .metrics_log import llm_totals
@@ -33,6 +37,8 @@ from .usage_limits import Caller, check_can_start, day_start, next_reset, record
 logger = logging.getLogger(__name__)
 
 SIGN_IN_NEEDED = "Please sign in, or continue as a guest, to analyse a file."
+TWO_STEP_NEEDED = "Enter the code from your authenticator app to finish signing in."
+CHECK_UNAVAILABLE = "We couldn't check your sign-in just now. Please try again in a moment."
 # Fallback reasons that mean the AI couldn't be reached: the report finished, but with less in it, so it's refunded
 AI_UNREACHABLE = {
     "the AI planner could not be reached",
@@ -45,6 +51,7 @@ AI_UNREACHABLE = {
 class Identity:
     user_id: str
     is_guest: bool  # a guest's anonymous sign-in
+    two_step_passed: bool = False  # the sign-in included the authenticator-app code ("aal2")
 
 
 class Authenticator(Protocol):
@@ -90,6 +97,8 @@ class Accounts:
     # Accounts whose reports this server has already made permanent, so it's done once, not on every request
     _kept: Set[str] = field(default_factory=set, repr=False)
     _admitted: Set[str] = field(default_factory=set, repr=False)  # accounts known to have passed the sign-up checks
+    _two_step: Dict[str, Tuple[bool, float]] = field(default_factory=dict, repr=False)  # user -> (on?, when checked)
+    clock: Callable[[], float] = time.monotonic
 
     def identify(self, request: Request) -> Identity:
         """The signed-in user or guest making this request. 401 without a valid token."""
@@ -98,9 +107,24 @@ class Accounts:
         identity = self.auth.identify(token) if token else None
         if identity is None:
             raise HTTPException(status_code=401, detail=SIGN_IN_NEEDED)
+        if not identity.is_guest and not identity.two_step_passed and self._two_step_on(identity.user_id):
+            # A password alone can't reach an account that turned two-step sign-in on
+            raise HTTPException(status_code=401, detail={"message": TWO_STEP_NEEDED, "reason": "two_step_needed"})
         if not identity.is_guest and identity.user_id not in self._kept:
             self._keep_reports(identity.user_id)
         return identity
+
+    def _two_step_on(self, user_id: str) -> bool:
+        known = self._two_step.get(user_id)
+        if known is not None and self.clock() - known[1] < TWO_STEP_CHECK_SECONDS:
+            return known[0]
+        try:
+            on = self.db.user_has_two_step(user_id)
+        except Exception:  # noqa: BLE001 - refused rather than let a password-only sign-in through unchecked
+            logger.exception("Couldn't check whether an account has two-step sign-in on")
+            raise HTTPException(status_code=503, detail=CHECK_UNAVAILABLE)
+        self._two_step[user_id] = (on, self.clock())
+        return on
 
     def _keep_reports(self, user_id: str) -> None:
         # A guest who signed up keeps the reports they made as a guest
@@ -115,6 +139,7 @@ class Accounts:
         """After an account is deleted."""
         self._kept.discard(user_id)
         self._admitted.discard(user_id)
+        self._two_step.pop(user_id, None)
 
     def _admit(self, caller: Caller) -> None:
         """403 (or 429 for the network limit) if this account hasn't passed the sign-up checks and doesn't now."""
