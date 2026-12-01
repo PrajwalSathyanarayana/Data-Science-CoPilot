@@ -1,11 +1,13 @@
 # Strata: AI-Powered Data Science Assistant
 
+<p align="center"><img src="frontend/src/assets/brand/strata-logo-outlined.svg" alt="Strata logo" width="560"></p>
+
 [![tests](https://github.com/PrajwalSathyanarayana/strata/actions/workflows/tests.yml/badge.svg)](https://github.com/PrajwalSathyanarayana/strata/actions/workflows/tests.yml)
 
 Upload a CSV or Excel file and get a data science report: exploratory analysis, anomaly detection, charts,
 plain-language insights, what to test next and which models to try, as a web page, a PDF and a re-check notebook.
 
-> Status: the analysis engine is complete and tested. Accounts are being built; the website and deployment follow.
+> Status: the analysis engine and accounts are complete and tested. The website is being built; deployment follows.
 > A live link will be added here once the site is up.
 
 ## What a report contains
@@ -191,6 +193,15 @@ strata/
 │   │   ├── signed_links.py          download links that expire after an hour
 │   │   └── metrics_log.py           per-report timings and costs (no file contents)
 │   └── assets/                      fonts (with their licences) and the throwaway-email list
+├── frontend/                        the website: React, TypeScript, Vite, Tailwind
+│   ├── public/                      browser-tab icon
+│   └── src/
+│       ├── app/                     entry point, routes, providers
+│       ├── pages/                   one file per page
+│       ├── components/              shared pieces: top bar, footer, logo, light/dark switch
+│       ├── lib/                     helpers (light/dark choice)
+│       ├── styles/                  colour tokens for light and dark
+│       └── assets/brand/            logo, mark and chatbot icon
 ├── supabase/
 │   └── migrations/                  database schema with row level security
 ├── scripts/
