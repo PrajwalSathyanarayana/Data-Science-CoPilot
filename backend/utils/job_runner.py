@@ -144,7 +144,7 @@ class JobRunner:
             run.tool_results.append(generate_notebook(
                 loaded, job.dataset_name, job.report_id, tool_payloads=payloads, output_dir=self.store.folder(job.report_id),
                 insights=run.insights.insights if run.insights is not None else [],
-                suggestions=run.suggestions,
+                suggestions=run.suggestions, flags=run.plan.flags, date_dayfirst=config.date_dayfirst,
             ))
 
             self._update(job, step="writing the PDF report")
