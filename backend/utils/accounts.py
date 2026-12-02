@@ -12,7 +12,9 @@ An account with two-step sign-in on must have passed the code step: Supabase mar
 passed ("aal1" password only, "aal2" with the code), and an "aal1" sign-in to such an account is refused.
 
 A guest's report expires GUEST_REPORT_KEEP_DAYS after it was made. Signing up turns the guest's sign-in into an
-account with the same ID; the first request the server sees from it as an account removes the expiry.
+account with the same ID; the first request the server sees from it as an account removes the expiry. Signing in
+to an account they already had (a different ID) moves the report there instead, with a ticket the website asked
+for while it was still the guest; the moved report keeps counting for the guest, not the account.
 
 When no account system is configured (local development and the existing tests), the app runs in open mode: no
 sign-in and no limits. The app refuses to start that way in production.
@@ -27,6 +29,7 @@ from fastapi import HTTPException, Request
 
 from ..config import GUEST_REPORT_KEEP_DAYS, TWO_STEP_CHECK_SECONDS, USER_REPORTS_PER_DAY, USER_REPORTS_PER_MONTH
 from ..db import AccountsDatabase, FailureKind, ReportRecord
+from .guest_tickets import GUEST_TICKET_SECONDS, make_ticket, ticket_guest
 from ..models import AnalysisRun
 from .metrics_log import llm_totals
 from .notifier import LogNotifier, Notifier
@@ -37,6 +40,9 @@ from .usage_limits import Caller, check_can_start, day_start, next_reset, record
 logger = logging.getLogger(__name__)
 
 SIGN_IN_NEEDED = "Please sign in, or continue as a guest, to analyse a file."
+NOT_A_GUEST = "Only a guest's report can be moved to an account."
+SIGN_IN_TO_MOVE = "Sign in to the account the guest report should move to."
+TICKET_NOT_VALID = "This guest report can't be moved: the link to it isn't valid or has expired."
 TWO_STEP_NEEDED = "Enter the code from your authenticator app to finish signing in."
 CHECK_UNAVAILABLE = "We couldn't check your sign-in just now. Please try again in a moment."
 # Fallback reasons that mean the AI couldn't be reached: the report finished, but with less in it, so it's refunded
@@ -214,6 +220,31 @@ class Accounts:
         report = self.db.update_report(report_id, status=status, step=status, error=error, finished_at=now)
         cost = (llm_totals(run.all_llm_calls).get("cost_usd") or 0.0) if run is not None else 0.0
         record_outcome(self.db, self.notifier, report, cost, failure_kind(job_failure, run), now)
+
+    def guest_ticket(self, identity: Identity) -> Tuple[str, datetime]:
+        """A ticket the website keeps while a guest signs in to an existing account, and when it stops working."""
+        if not identity.is_guest:
+            raise HTTPException(status_code=403, detail=NOT_A_GUEST)
+        now = self.now()
+        return make_ticket(identity.user_id, now.timestamp()), now + timedelta(seconds=GUEST_TICKET_SECONDS)
+
+    def move_guest_reports(self, identity: Identity, ticket: str) -> int:
+        """Bring the ticket's guest reports to the signed-in account. Returns how many moved (0 if there was
+        nothing to move, or the guest signed up as this very account and already has them)."""
+        if identity.is_guest:
+            raise HTTPException(status_code=403, detail=SIGN_IN_TO_MOVE)
+        guest_id = ticket_guest(ticket, self.now().timestamp())
+        if guest_id is None:
+            raise HTTPException(status_code=400, detail=TICKET_NOT_VALID)
+        if guest_id == identity.user_id:
+            return 0
+        # Only a guest's reports ever move: once a guest has become an account, its reports are that account's
+        if self.db.user_is_guest(guest_id) is not True:
+            return 0
+        moved = self.db.move_guest_reports(guest_id, identity.user_id, self.now())
+        if moved:
+            logger.info("Moved %d guest report(s) to an account", moved)
+        return moved
 
     def usage(self, caller: Caller) -> Dict[str, Any]:
         decision = check_can_start(self.db, caller, self.now())

@@ -7,6 +7,9 @@ GET    /api/me/reports           the caller's reports, newest first, with the st
                                  carry "expires_at" for the countdown
 GET    /api/me/export            download your data: profile, email and every report's results, as one JSON file
                                  (403 guest)
+POST   /api/me/guest-ticket      a guest's ticket for moving their report to an account they sign in to (403 account)
+POST   /api/me/claim-guest-report  {"ticket"}: move that guest's reports to the signed-in account -> {"moved": n}
+                                 (400 ticket not valid or expired; 403 guest)
 DELETE /api/me/reports/<id>      delete one report and all its files (204; 404 not theirs; 409 still running)
 DELETE /api/me                   delete the account: {"confirm": "<username>"} (204; 400 wrong; 403 guest; 409 running)
 In open mode (no accounts configured) there are no limits: /api/site reports nothing to show, /api/me/* is 404.
@@ -125,6 +128,26 @@ def export_my_data(request: Request) -> JSONResponse:
     }
     name = f"strata-data-{utc_now().date().isoformat()}.json"
     return JSONResponse(body, headers={"Content-Disposition": f'attachment; filename="{name}"'})
+
+
+@router.post("/me/guest-ticket")
+def guest_ticket(request: Request) -> Dict[str, Any]:
+    """Asked for by the website just before a guest signs in to an account they already have: the sign-in replaces
+    the guest's, so the ticket is what lets the guest's report follow them."""
+    accounts = _accounts(request)
+    ticket, expires_at = accounts.guest_ticket(accounts.identify(request))
+    return {"ticket": ticket, "expires_at": expires_at.isoformat()}
+
+
+class ClaimGuestReport(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    ticket: str = Field(min_length=1, max_length=200)
+
+
+@router.post("/me/claim-guest-report")
+def claim_guest_report(body: ClaimGuestReport, request: Request) -> Dict[str, Any]:
+    accounts = _accounts(request)
+    return {"moved": accounts.move_guest_reports(accounts.identify(request), body.ticket)}
 
 
 class DeleteAccount(BaseModel):
