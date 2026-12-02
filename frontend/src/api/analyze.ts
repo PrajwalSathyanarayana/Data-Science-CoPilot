@@ -20,6 +20,9 @@ export const Usage = z.object({
   reason: z.string().nullable(), // why a new report can't start, e.g. "daily"
   reports_left_today: z.number().int().nullable(),
   reports_left_this_month: z.number().int().nullable(),
+  // The limits themselves (signed-in people only), for "1 of 2" on the account page
+  reports_per_day: z.number().int().nullable().optional(),
+  reports_per_month: z.number().int().nullable().optional(),
   is_guest: z.boolean(),
 })
 export type Usage = z.infer<typeof Usage>

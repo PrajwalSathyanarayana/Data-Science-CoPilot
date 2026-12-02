@@ -18,6 +18,10 @@ const MESSAGES: Record<string, string> = {
   manual_linking_disabled: "Linking that sign-in isn't turned on yet. Please use email instead.",
   signup_disabled: "New accounts can't be created right now. Please try again later.",
   anonymous_provider_disabled: "Guest sessions aren't turned on yet. Please sign up instead.",
+  reauthentication_needed: 'For your safety, sign out and sign in again, then change your password.',
+  single_identity_not_deletable: "This is your only way to sign in, so it can't be removed.",
+  insufficient_aal: 'Enter your two-step sign-in code first: sign out and sign in again.',
+  mfa_factor_name_conflict: 'An authenticator app is already being set up. Cancel it and try again.',
 }
 const FALLBACK = 'Something went wrong while signing in. Please try again.'
 

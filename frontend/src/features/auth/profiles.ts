@@ -32,6 +32,14 @@ export async function createProfile(client: SupabaseClient, userId: string, prof
   return { ok: false, usernameTaken: error.code === '23505' }
 }
 
+// Changing names or username from the account page. Row security lets people change only these three columns of
+// their own row; the unique rule on usernames still decides when two people want the same one.
+export async function updateProfile(client: SupabaseClient, userId: string, profile: NewProfile): Promise<SaveResult> {
+  const { error } = await client.from('profiles').update(profile).eq('id', userId)
+  if (!error) return { ok: true }
+  return { ok: false, usernameTaken: error.code === '23505' }
+}
+
 // What a sign-up or a Google/GitHub sign-in already told us, to fill the "finish setting up" form
 export function profileHints(user: User): NewProfile {
   const meta = (user.user_metadata ?? {}) as Record<string, unknown>
