@@ -23,6 +23,15 @@ VITE_SUPABASE_PUBLISHABLE_KEY=<the publishable key>
 
 Only the publishable key goes here: it is meant to be public. The secret key stays on the server.
 
+Once Supabase's CAPTCHA protection is on, also add the Cloudflare Turnstile **site key** (public, like the
+publishable key; the secret key goes only in Supabase's dashboard):
+
+```
+VITE_TURNSTILE_SITE_KEY=<your Turnstile site key>
+```
+
+Without it the sign-in forms show no bot check and send no token.
+
 ## Checks
 
 ```bash
