@@ -30,6 +30,12 @@ def _like_exact(text: str) -> str:
     return text.replace("\\", "\\\\").replace("_", "\\_").replace("%", "\\%")
 
 
+def _counts_for(user_id: str) -> Dict[str, str]:
+    """The filter for reports that count against this user's limits: their own, except ones moved to them from a
+    guest, plus the ones moved away from them (a guest's report counts for that guest wherever it went)."""
+    return {"or": f"(and(owner_id.eq.{user_id},moved_from.is.null),moved_from.eq.{user_id})"}
+
+
 def _count(response: httpx.Response) -> int:
     # "Prefer: count=exact" answers with a Content-Range like "0-4/5", or "*/0" when nothing matches
     return int(response.headers.get("content-range", "*/0").rsplit("/", 1)[-1])
@@ -141,12 +147,19 @@ class SupabaseDatabase:
                               json={"expires_at": None}, prefer="return=minimal,count=exact")
         return _count(response)
 
+    def move_guest_reports(self, guest_id: str, account_id: str, now: datetime) -> int:
+        response = self._call("PATCH", "reports", params={
+            "owner_id": f"eq.{guest_id}", "deleted_at": "is.null", "is_example": "is.false",
+            "or": f"(expires_at.is.null,expires_at.gt.{_iso(now)})",
+        }, json={"owner_id": account_id, "moved_from": guest_id, "expires_at": None}, prefer="return=minimal,count=exact")
+        return _count(response)
+
     def count_reports(self, user_id: str, since: datetime) -> int:
-        return self._counted("reports", owner_id=f"eq.{user_id}", created_at=f"gte.{_iso(since)}",
+        return self._counted("reports", **_counts_for(user_id), created_at=f"gte.{_iso(since)}",
                              refunded="is.false", is_example="is.false")
 
     def count_refunds(self, user_id: str, since: datetime) -> int:
-        return self._counted("reports", owner_id=f"eq.{user_id}", created_at=f"gte.{_iso(since)}", refunded="is.true")
+        return self._counted("reports", **_counts_for(user_id), created_at=f"gte.{_iso(since)}", refunded="is.true")
 
     def spend_since(self, since: datetime) -> float:
         # A month holds about a hundred reports at the budget, well under the Data API's 1000-row page

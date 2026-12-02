@@ -25,6 +25,9 @@ class ReportRecord(BaseModel):
 
     id: str = Field(pattern=r"^[0-9a-f]{32}$")
     owner_id: Optional[str] = None  # None for example reports, and once the owner's account is deleted
+    # The guest this report was moved from, when they signed in to an account they already had: the limits count
+    # it for that guest, not for the account
+    moved_from: Optional[str] = None
     is_example: bool = False
     dataset_name: Optional[str] = Field(default=None, min_length=1, max_length=200)  # None once deleted
     status: ReportStatus

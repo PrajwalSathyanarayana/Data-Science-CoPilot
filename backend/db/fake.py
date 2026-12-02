@@ -145,14 +145,24 @@ class FakeDatabase:
                 self._reports[report_id] = self._reports[report_id].model_copy(update={"expires_at": None})
             return len(kept)
 
+    def move_guest_reports(self, guest_id: str, account_id: str, now: datetime) -> int:
+        with self._lock:
+            moving = [i for i, r in self._reports.items()
+                      if r.owner_id == guest_id and r.deleted_at is None and not r.is_example
+                      and (r.expires_at is None or r.expires_at > now)]
+            for report_id in moving:
+                self._reports[report_id] = self._reports[report_id].model_copy(
+                    update={"owner_id": account_id, "moved_from": guest_id, "expires_at": None})
+            return len(moving)
+
     def count_reports(self, user_id: str, since: datetime) -> int:
         with self._lock:
             return sum(1 for r in self._reports.values()
-                       if r.owner_id == user_id and r.created_at >= since and not r.refunded and not r.is_example)
+                       if _counts_for(r) == user_id and r.created_at >= since and not r.refunded and not r.is_example)
 
     def count_refunds(self, user_id: str, since: datetime) -> int:
         with self._lock:
-            return sum(1 for r in self._reports.values() if r.owner_id == user_id and r.created_at >= since and r.refunded)
+            return sum(1 for r in self._reports.values() if _counts_for(r) == user_id and r.created_at >= since and r.refunded)
 
     def spend_since(self, since: datetime) -> float:
         with self._lock:
@@ -186,3 +196,8 @@ class FakeDatabase:
             before = len(self._network)
             self._network = [event for event in self._network if event[2] >= cutoff]
             return before - len(self._network)
+
+
+def _counts_for(report: ReportRecord) -> Optional[str]:
+    """Whose limits a report counts against: the guest it was moved from, otherwise its owner."""
+    return report.moved_from or report.owner_id

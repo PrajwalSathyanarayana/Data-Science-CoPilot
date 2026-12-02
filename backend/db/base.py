@@ -35,11 +35,14 @@ class AccountsDatabase(Protocol):
         """Guest reports past their expiry time and not yet deleted."""
     def keep_reports(self, user_id: str) -> int:
         """Remove the expiry from the user's reports (the guest signed up). Returns how many had one."""
+    def move_guest_reports(self, guest_id: str, account_id: str, now: datetime) -> int:
+        """Give the guest's live reports to the account they signed in to: the account becomes the owner, the
+        expiry goes, and `moved_from` keeps the guest. Deleted and expired reports stay. Returns how many moved."""
     def count_reports(self, user_id: str, since: datetime) -> int:
         """Reports the user started since `since` that count against their limits (refunded ones don't; deleted
-        ones still do)."""
+        ones still do). A moved report counts for the guest who started it, not for the account it moved to."""
     def count_refunds(self, user_id: str, since: datetime) -> int:
-        """The user's refunded reports since `since` (refunds are capped per day)."""
+        """The user's refunded reports since `since` (refunds are capped per day), counted the same way."""
     def spend_since(self, since: datetime) -> float:
         """Real cost of every report started since `since`, refunded ones included (the money was spent)."""
 
