@@ -11,7 +11,7 @@ import { createProfile, profileHints, type NewProfile } from './profiles'
 import { usernameProblem, useUsernameState } from './useUsername'
 
 // The steps around the sign-in forms: the 6-digit code for accounts with two-step sign-in, finishing an account
-// (names and username after Google/Microsoft/GitHub, a password for a guest who signed up), choosing a new
+// (names and username after Google/GitHub, a password for a guest who signed up), choosing a new
 // password from a reset email, and "check your email".
 
 function Heading({ title, children }: { title: string; children?: React.ReactNode }) {

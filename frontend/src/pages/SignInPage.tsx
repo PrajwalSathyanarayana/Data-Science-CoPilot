@@ -11,7 +11,7 @@ import { CodeStep, EmailSentStep, FinishSetup, NewPassword } from '@/features/au
 import { USERNAME_RULE } from '@/lib/passwordRules'
 
 // /signin: sign in or create an account (?mode=signup opens that tab). People come back here from email links
-// and from Google, Microsoft or GitHub, already signed in; the page then works out what is still needed (the
+// and from Google or GitHub, already signed in; the page then works out what is still needed (the
 // two-step code, their details, a new password) before sending them on to ?next= or My reports.
 
 type Step =

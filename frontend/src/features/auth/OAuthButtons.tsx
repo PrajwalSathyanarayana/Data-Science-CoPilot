@@ -3,7 +3,7 @@ import { useState } from 'react'
 
 import { authMessage } from './authErrors'
 
-// Continue with Google, Microsoft or GitHub. Each opens the provider's own sign-in page and comes back to
+// Continue with Google or GitHub. Each opens the provider's own sign-in page and comes back to
 // /signin, which finishes the setup. A guest links the provider to their guest session instead, so the account
 // keeps the guest's report.
 
@@ -33,18 +33,6 @@ const PROVIDERS: { id: Provider; label: string; icon: React.ReactNode }[] = [
     ),
   },
   {
-    id: 'azure',
-    label: 'Microsoft',
-    icon: (
-      <svg width="20" height="20" viewBox="0 0 21 21" aria-hidden="true">
-        <rect x="1" y="1" width="9" height="9" fill="#F25022" />
-        <rect x="11" y="1" width="9" height="9" fill="#7FBA00" />
-        <rect x="1" y="11" width="9" height="9" fill="#00A4EF" />
-        <rect x="11" y="11" width="9" height="9" fill="#FFB900" />
-      </svg>
-    ),
-  },
-  {
     id: 'github',
     label: 'GitHub',
     icon: (
@@ -68,7 +56,7 @@ export function OAuthButtons({ client, guest, returnTo }: Props) {
   async function go(provider: Provider) {
     setBusy(provider)
     setError('')
-    const options = { redirectTo: returnTo, scopes: provider === 'azure' ? 'email' : undefined }
+    const options = { redirectTo: returnTo }
     const { error: failed } = guest
       ? await client.auth.linkIdentity({ provider, options })
       : await client.auth.signInWithOAuth({ provider, options })

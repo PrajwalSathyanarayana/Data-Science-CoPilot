@@ -32,7 +32,7 @@ export async function createProfile(client: SupabaseClient, userId: string, prof
   return { ok: false, usernameTaken: error.code === '23505' }
 }
 
-// What a sign-up or a Google/Microsoft/GitHub sign-in already told us, to fill the "finish setting up" form
+// What a sign-up or a Google/GitHub sign-in already told us, to fill the "finish setting up" form
 export function profileHints(user: User): NewProfile {
   const meta = (user.user_metadata ?? {}) as Record<string, unknown>
   const text = (key: string) => (typeof meta[key] === 'string' ? (meta[key] as string).trim() : '')

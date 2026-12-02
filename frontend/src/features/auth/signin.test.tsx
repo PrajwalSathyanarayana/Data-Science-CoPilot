@@ -182,7 +182,7 @@ describe('creating an account', () => {
 })
 
 describe('coming back signed in', () => {
-  it('after Google, Microsoft or GitHub: finish with a username, names filled in from the provider', async () => {
+  it('after Google or GitHub: finish with a username, names filled in from the provider', async () => {
     usernames()
     const fake = fakeSupabase({
       user: { id: 'user-3', email: 'sam@example.com', user_metadata: { full_name: 'Sam Lee' } },
