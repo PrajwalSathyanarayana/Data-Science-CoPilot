@@ -279,3 +279,62 @@ def test_guests_have_no_account_data_to_download(site):
     response = client.get("/api/me/export", headers=GUEST)
     assert response.status_code == 403
     assert client.get("/api/me/export").status_code == 401
+
+
+# ---------------------------------------------------------------------------
+# A guest signs in to an account they already have: the guest report follows them
+# ---------------------------------------------------------------------------
+
+def guest_report(client, runner, db):
+    db.add_user("anon-1", is_guest=True)
+    status = finish(client, runner, upload(client, GUEST), GUEST)
+    assert status["expires_at"] is not None
+    return status["report_id"]
+
+
+def test_a_guests_report_moves_to_the_account_they_sign_in_to(site):
+    client, runner, db, _ = site
+    report_id = guest_report(client, runner, db)
+    ticket = client.post("/api/me/guest-ticket", headers=GUEST).json()["ticket"]  # asked for while still a guest
+
+    moved = client.post("/api/me/claim-guest-report", json={"ticket": ticket}, headers=SAM)
+    assert moved.status_code == 200 and moved.json() == {"moved": 1}
+    mine = client.get("/api/me/reports", headers=SAM).json()["reports"]
+    assert [(r["report_id"], r["expires_at"]) for r in mine] == [(report_id, None)]  # kept for good
+    assert client.get(f"/api/status/{report_id}", headers=SAM).status_code == 200
+    assert client.get(f"/api/status/{report_id}", headers=GUEST).status_code == 404
+    # It was the guest's free report: Sam still has both of today's, and the guest can't start another
+    assert client.get("/api/me/usage", headers=SAM).json()["reports_left_today"] == 2
+    assert client.get("/api/me/usage", headers=GUEST).json()["reason"] == "guest_used"
+    # Claiming again moves nothing
+    assert client.post("/api/me/claim-guest-report", json={"ticket": ticket}, headers=SAM).json() == {"moved": 0}
+
+
+def test_only_a_guest_gets_a_ticket_and_only_an_account_can_claim(site):
+    client, runner, db, _ = site
+    guest_report(client, runner, db)
+    assert client.post("/api/me/guest-ticket", headers=SAM).status_code == 403
+    ticket = client.post("/api/me/guest-ticket", headers=GUEST).json()["ticket"]
+    assert client.post("/api/me/claim-guest-report", json={"ticket": ticket}, headers=GUEST).status_code == 403
+    assert client.post("/api/me/claim-guest-report", json={"ticket": ticket}).status_code == 401
+
+
+def test_a_changed_or_made_up_ticket_is_refused(site):
+    client, runner, db, _ = site
+    guest_report(client, runner, db)
+    ticket = client.post("/api/me/guest-ticket", headers=GUEST).json()["ticket"]
+    changed = "user-priya" + ticket[len("anon-1"):]  # aimed at Priya's reports
+    for bad in (changed, "anon-1.9999999999.made-up", "not a ticket"):
+        response = client.post("/api/me/claim-guest-report", json={"ticket": bad}, headers=SAM)
+        assert response.status_code == 400, bad
+    assert client.get("/api/me/reports", headers=SAM).json()["reports"] == []
+
+
+def test_a_guest_who_already_became_an_account_keeps_their_reports(site):
+    client, runner, db, _ = site
+    report_id = guest_report(client, runner, db)
+    ticket = client.post("/api/me/guest-ticket", headers=GUEST).json()["ticket"]
+    db.add_user("anon-1", is_guest=False)  # they created an account with this sign-in after all
+    assert client.post("/api/me/claim-guest-report", json={"ticket": ticket}, headers=SAM).json() == {"moved": 0}
+    assert db.get_report(report_id).owner_id == "anon-1"
+

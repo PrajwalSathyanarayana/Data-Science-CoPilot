@@ -2,8 +2,9 @@
 and deleting.
 
 Free (Supabase's free tier; no AI calls). It signs in once as a guest, works with one test report (its row and
-small stand-in files), one network record, checks what that guest can and can't see, deletes the report and the
-guest the way the site does, then removes everything it made.
+small stand-in files), one network record, checks what that guest can and can't see, moves a second report to
+another sign-in the way a guest's report follows them to their account, deletes the report and the guest the way
+the site does, then removes everything it made.
 Needs all the migrations (supabase/migrations) run in the SQL editor.
 No key is printed.
 
@@ -41,14 +42,23 @@ def main() -> None:
         server["Authorization"] = f"Bearer {SUPABASE_SECRET_KEY}"
     db, now = accounts.db, utc_now()
     report_id, network = new_report_id(), hashlib.sha256(b"strata-check " + now.isoformat().encode()).hexdigest()
-    guest_id = None
+    moved_id = new_report_id()
+    guest_id = other_id = None
 
     try:
         runner.section("Guest sign-in")
         signed_in = http.post(f"{url}/auth/v1/signup", headers={"apikey": SUPABASE_PUBLISHABLE_KEY}, json={})
         runner.check("anonymous sign-in allowed", 200, signed_in.status_code)
         if signed_in.status_code != 200:
-            print("  Turn on 'Allow anonymous sign-ins' (Authentication > Sign In / Providers), then run again.")
+            # Supabase's own reason (a code and a sentence; nothing secret)
+            body = signed_in.json() if signed_in.headers.get("content-type", "").startswith("application/json") else {}
+            code = body.get("error_code") or body.get("code")
+            print(f"  Supabase said: {code}: {body.get('msg') or body.get('message') or signed_in.text[:200]}")
+            if code == "captcha_failed":
+                print("  The bot check (CAPTCHA) is on, and a script can't pass it. Turn off 'Enable CAPTCHA protection'\n"
+                      "  (Authentication > Attack Protection) while this check runs, then turn it back on.")
+            else:
+                print("  Turn on 'Allow anonymous sign-ins' (Authentication > Sign In / Providers), then run again.")
             return
         token = signed_in.json()["access_token"]
         guest_id = signed_in.json()["user"]["id"]
@@ -126,6 +136,19 @@ def main() -> None:
         runner.check("with no report left, an old guest is found by the clean-up", True,
                      guest_id in db.stale_guests(now + timedelta(days=8)))
         runner.check("but not before 7 days", False, guest_id in db.stale_guests(now - timedelta(days=1)))
+
+        runner.section("Moving a guest's report to the account they sign in to (as the server)")
+        other = http.post(f"{url}/auth/v1/signup", headers={"apikey": SUPABASE_PUBLISHABLE_KEY}, json={})
+        other_id = other.json()["user"]["id"]  # a second sign-in stands in for the account
+        db.add_report(ReportRecord(id=moved_id, owner_id=guest_id, dataset_name="check.csv", status="done",
+                                   created_at=now, expires_at=now + timedelta(days=7)))
+        runner.check("only the live report moves, not the deleted one", 1, db.move_guest_reports(guest_id, other_id, now))
+        row = db.get_report(moved_id)
+        runner.check("new owner, guest remembered, kept for good", (other_id, guest_id, None),
+                     (row.owner_id, row.moved_from, row.expires_at))
+        since = now - timedelta(minutes=5)
+        runner.check("counted for the guest, not the account", (2, 0),
+                     (db.count_reports(guest_id, since), db.count_reports(other_id, since)))
         db.delete_user(guest_id)
         runner.check("guest sign-in deleted, with its sign-up check", (None, False),
                      (db.user_is_guest(guest_id), db.signup_checked(guest_id)))
@@ -136,12 +159,14 @@ def main() -> None:
         http.request("DELETE", f"{url}/storage/v1/object/reports", headers=server, json={"prefixes": [
             f"{report_id}/{name}" for name in ("report.json", "report.pdf", "notebook.ipynb")] + [f"internal/{report_id}/analysis.json"]})
         http.delete(f"{url}/rest/v1/network_events", params={"network": f"eq.{network}"}, headers=server)
-        http.delete(f"{url}/rest/v1/reports", params={"id": f"eq.{report_id}"}, headers=server)
+        http.delete(f"{url}/rest/v1/reports", params={"id": f"in.({report_id},{moved_id})"}, headers=server)
         if guest_id:
             http.delete(f"{url}/rest/v1/signup_checks", params={"user_id": f"eq.{guest_id}"}, headers=server)
         if guest_id:
             gone = http.delete(f"{url}/auth/v1/admin/users/{guest_id}", headers=server)
             print(f"\n  cleaned up (guest removed: {'yes' if gone.status_code in (200, 204, 404) else gone.status_code})")
+        if other_id:
+            http.delete(f"{url}/auth/v1/admin/users/{other_id}", headers=server)
     runner.finish()
 
 

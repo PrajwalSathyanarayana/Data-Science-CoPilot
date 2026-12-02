@@ -96,6 +96,26 @@ def test_refunded_and_example_reports_dont_count_against_limits(db):
     assert db.count_reports(PRIYA, since=day - timedelta(days=2)) == 2
 
 
+
+def test_a_guests_live_reports_move_to_the_account_and_keep_counting_for_the_guest(db):
+    guest = "anon-1"
+    db.add_report(report(1, guest, when=NOW, expires_at=NOW + timedelta(days=7)))  # live: moves
+    db.add_report(report(2, guest, when=NOW - timedelta(days=8), expires_at=NOW - timedelta(days=1)))  # expired: stays
+    db.add_report(ReportRecord(id=f"{3:032x}", owner_id=guest, status="done", created_at=NOW, deleted_at=NOW))  # deleted: stays
+    db.add_report(report(4, PRIYA, when=NOW))  # Priya's own
+
+    assert db.move_guest_reports(guest, PRIYA, NOW) == 1
+    moved = db.get_report(f"{1:032x}")
+    assert (moved.owner_id, moved.moved_from, moved.expires_at) == (PRIYA, guest, None)
+    assert db.get_report(f"{2:032x}").owner_id == guest and db.get_report(f"{3:032x}").owner_id == guest
+    assert {r.id for r in db.reports_of(PRIYA)} == {f"{1:032x}", f"{4:032x}"}
+    # Priya's limits see only the report she started; the guest still has used theirs
+    day = NOW.replace(hour=0)
+    assert db.count_reports(PRIYA, since=day) == 1
+    assert db.count_reports(guest, since=day) == 2  # the moved one and the deleted one (deleted still count)
+    assert db.move_guest_reports(guest, PRIYA, NOW) == 0  # nothing left to move
+
+
 def test_monthly_spend_counts_every_report_including_refunded(db):
     month = NOW.replace(day=1, hour=0)
     db.add_report(report(1, cost=0.209))

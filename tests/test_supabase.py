@@ -70,9 +70,20 @@ def test_counting_reports_uses_the_counted_header_not_the_rows():
     db = database(api)
     assert db.count_reports("u1", SINCE) == 7
     assert api.requests[0].headers["prefer"] == "count=exact"
-    assert api.params(0) == {"select": "id", "limit": "1", "owner_id": "eq.u1", "created_at": "gte.2026-11-01T00:00:00+00:00",
-                             "refunded": "is.false", "is_example": "is.false"}
+    # A report moved here from a guest counts for that guest; one moved away from this guest still counts here
+    assert api.params(0) == {"select": "id", "limit": "1", "or": "(and(owner_id.eq.u1,moved_from.is.null),moved_from.eq.u1)",
+                             "created_at": "gte.2026-11-01T00:00:00+00:00", "refunded": "is.false", "is_example": "is.false"}
     assert db.count_refunds("u1", SINCE) == 0
+
+
+def test_moving_a_guests_reports_changes_only_their_live_ones():
+    api = FakeDataApi((200, [], {"content-range": "*/1"}))
+    assert database(api).move_guest_reports("g1", "u1", SINCE) == 1
+    request = api.requests[0]
+    assert request.method == "PATCH" and request.headers["prefer"] == "return=minimal,count=exact"
+    assert api.params() == {"owner_id": "eq.g1", "deleted_at": "is.null", "is_example": "is.false",
+                            "or": "(expires_at.is.null,expires_at.gt.2026-11-01T00:00:00+00:00)"}
+    assert json.loads(request.content) == {"owner_id": "u1", "moved_from": "g1", "expires_at": None}
 
 
 def test_spend_adds_every_reports_cost():
