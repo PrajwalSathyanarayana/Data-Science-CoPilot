@@ -77,7 +77,7 @@ def test_pdf_holds_every_section_in_the_report_pages_order(shop_run, tmp_path):
     assert result.ok and result.error is None
     text = text_of(path)
     order = ["shop_orders.csv", "Predicting: Nothing chosen", "Spotted in your data", "Key findings",
-             "What to test next", "Models to try", "Before you train a model", "Checked:", "All charts"]
+             "What to test next", "Models to try", "Before you train a model", "Checked:", "More about your data"]
     positions = [text.index(part) for part in order]
     assert positions == sorted(positions)
     assert "Orders that take longer to arrive get lower ratings." in text  # the insight's headline
@@ -92,6 +92,21 @@ def test_every_chart_is_placed_once_and_none_fail(shop_run, tmp_path):
     linked = {c for i in shop_run.insights.insights for c in i.charts}
     assert result.charts_placed == charts_on(path) == len(charts)  # linked ones under insights, the rest in the appendix
     assert linked and result.charts_failed == []
+
+
+def test_a_chart_two_insights_use_is_drawn_once_and_the_later_one_points_back(shop_run, tmp_path):
+    run = shop_run.model_copy(deep=True)
+    first, second = run.insights.insights[0], run.insights.insights[1]
+    shared = first.charts[0]
+    second.charts = [shared, *[c for c in second.charts if c != shared]]
+    charts = next(r for r in run.tool_results if r.tool_name == "visualization_analyzer").payload["charts"]
+    title = next(c["title"] for c in charts if c["id"] == shared)
+    result, path = build(run, tmp_path)
+    assert result.charts_placed == charts_on(path) == len(charts)  # no chart drawn twice
+    text = " ".join(text_of(path).split())
+    order = [i.number for i in run.insights.insights if i.key_finding] + [i.number for i in run.insights.insights if not i.key_finding]
+    drawn_with, later = sorted((first.number, second.number), key=order.index)
+    assert f'See "{title}" with insight {drawn_with} above.' in text
 
 
 def test_pages_are_letter_size_with_numbered_footers(shop_run, tmp_path):
@@ -193,3 +208,13 @@ def test_real_export_gives_one_vector_page_per_chart_at_its_size():
 def test_real_pdf_with_every_shop_chart(shop_run, tmp_path):
     result, path = build(shop_run, tmp_path)
     assert result.ok and result.charts_failed == [] and result.charts_placed == charts_on(path)
+
+
+def test_chart_drawings_are_stored_compressed(shop_run, tmp_path):
+    # Uncompressed, a scatter chart's points added several MB each (a 39-chart report was 32 MB, not 1 MB)
+    _, path = build(shop_run, tmp_path)
+    reader = PdfReader(str(path))
+    for page in reader.pages:
+        assert page["/Contents"].get_object().get("/Filter") == "/FlateDecode"
+        for xobject in (page["/Resources"].get("/XObject") or {}).values():
+            assert xobject.get_object().get("/Filter") == "/FlateDecode"

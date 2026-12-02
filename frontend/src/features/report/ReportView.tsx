@@ -53,6 +53,11 @@ function DownloadIcon() {
   )
 }
 
+// The section after the insights with the charts no insight uses (the PDF and notebook use the same words)
+export const MORE_CHARTS_TITLE = 'More about your data'
+export const MORE_CHARTS_NOTE =
+  "Charts of the columns and pairs that no insight above uses. They show the data's shape; nothing in them stood out enough for an insight."
+
 interface Props {
   report: PublicReport
   datasetName: string
@@ -60,9 +65,13 @@ interface Props {
   expiresAt?: string | null // a guest's report: deleted at this time
   // Fresh download links (they work for an hour), asked for when a button is pressed
   getDownloads: () => Promise<Record<string, string>>
+  // A sample report on made-up data: a column set for the sample wasn't chosen by the visitor, so "chosen by you"
+  // is left out ("chosen by Strata" stays)
+  sample?: boolean
+  notice?: React.ReactNode // shown above the report, e.g. the sample report strip
 }
 
-export function ReportView({ report, datasetName, createdAt, expiresAt, getDownloads }: Props) {
+export function ReportView({ report, datasetName, createdAt, expiresAt, getDownloads, sample = false, notice }: Props) {
   const placed = useMemo(() => placeCharts(report.insights, report.charts), [report])
   const owner = useMemo(() => {
     const map = new Map<string, number>()
@@ -122,7 +131,7 @@ export function ReportView({ report, datasetName, createdAt, expiresAt, getDownl
   const jumps = [
     plan.flags.length > 0 && { label: 'Spotted in your data', href: '#spotted' },
     { label: hasInsights ? 'Insights' : 'Findings', href: '#insights' },
-    otherCharts.length > 0 && { label: hasInsights ? 'More charts' : 'Charts', href: '#charts' },
+    otherCharts.length > 0 && { label: hasInsights ? MORE_CHARTS_TITLE : 'Charts', href: '#charts' },
     report.suggestions && { label: 'Hypotheses', href: '#hypotheses' },
     report.suggestions && { label: report.suggestions.section === 'groups' ? 'Groups' : 'Models', href: '#models' },
     { label: 'Downloads', href: '#downloads' },
@@ -131,6 +140,7 @@ export function ReportView({ report, datasetName, createdAt, expiresAt, getDownl
   return (
     <div className="flex flex-col gap-10">
       {expiresAt && <GuestCountdown expiresAt={expiresAt} />}
+      {notice}
 
       <header className="flex flex-wrap items-end justify-between gap-5">
         <div className="flex min-w-0 flex-col gap-2">
@@ -141,7 +151,9 @@ export function ReportView({ report, datasetName, createdAt, expiresAt, getDownl
               <>
                 Predicting <strong className="text-text">{label(target)}</strong>
                 {kind && ` (${kind})`}
-                {plan.chosen_by && `, chosen by ${plan.chosen_by === 'you' ? 'you' : 'Strata'}`}
+                {plan.chosen_by &&
+                  !(sample && plan.chosen_by === 'you') &&
+                  `, chosen by ${plan.chosen_by === 'you' ? 'you' : 'Strata'}`}
               </>
             ) : plan.problem_type === 'clustering' ? (
               'No column to predict: Strata looked for natural groups in the rows.'
@@ -271,10 +283,10 @@ export function ReportView({ report, datasetName, createdAt, expiresAt, getDownl
           className="scroll-mt-20 rounded-[14px] border border-line bg-surface"
         >
           <summary className="flex min-h-11 cursor-pointer list-none flex-col gap-1 px-5 py-4.5 [&::-webkit-details-marker]:hidden">
-            <span className="text-[22px] font-bold">{hasInsights ? 'More charts' : 'Charts'}</span>
+            <span className="text-[22px] font-bold">{hasInsights ? MORE_CHARTS_TITLE : 'Charts'}</span>
             <span className="text-sm text-muted">
               {hasInsights
-                ? `${otherCharts.length} chart${otherCharts.length === 1 ? '' : 's'} no insight above points to.`
+                ? `${MORE_CHARTS_NOTE} ${otherCharts.length} chart${otherCharts.length === 1 ? '' : 's'}.`
                 : `${otherCharts.length} chart${otherCharts.length === 1 ? '' : 's'} from your file.`}{' '}
               <span className="text-link">{chartsOpen ? 'Hide them' : 'Show them'}</span>
             </span>

@@ -276,7 +276,7 @@ def test_charts_follow_the_insight_that_points_to_them_and_later_ones_link_back(
     build("weather_ddmm.csv", "storm_warning", insights=insights)
     sources = [c.source for c in read(reports_in_tmp).cells]
     first, second, more = sources.index("### 1. Storm warnings are rare.\n\n**Key finding.** 14 of 340 rows."), \
-        sources.index("### 2. One row per day.\n\n340 dates."), sources.index("## More charts")
+        sources.index("### 2. One row per day.\n\n340 dates."), sources.index(next(s for s in sources if s.startswith("## More about your data")))
     titles = [s.split("\n")[0] for s in sources if s.startswith("#### ")]
     assert titles[:3] == ["#### Class balance of storm warning", "#### % of rows where storm warning is 'yes' per week over observed on",
                           "#### Rows per week over observed on"]

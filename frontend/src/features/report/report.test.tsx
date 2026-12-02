@@ -162,11 +162,21 @@ describe('a finished report', () => {
     expect((saved[0]!.figure as { layout: { paper_bgcolor: string } }).layout.paper_bgcolor).not.toBe('rgba(0,0,0,0)')
   })
 
+  it('names the section of charts no insight uses and says what they are', async () => {
+    serve(done(shopJson))
+    renderAt(PATH)
+    const title = await screen.findByText('More about your data', { selector: 'summary span' })
+    expect(title.closest('summary')).toHaveTextContent(
+      "Charts of the columns and pairs that no insight above uses. They show the data's shape; nothing in them stood out enough for an insight.",
+    )
+    expect(screen.getByRole('link', { name: 'More about your data' })).toHaveAttribute('href', '#charts')
+  })
+
   it('a heatmap square opens the chart for that pair, even inside a closed insight', async () => {
     serve(done(shopJson))
     const user = userEvent.setup()
     renderAt(PATH)
-    // In the shop report the heatmap is under More charts, and the order value / CAD chart is in closed insight 5
+    // In the shop report the heatmap is under More about your data, and the order value / CAD chart is in closed insight 5
     await user.click(await screen.findByText('Show them'))
     const heat = await screen.findByRole('figure', { name: /Correlation between number columns/ })
     expect(document.getElementById('insight-5')).not.toHaveAttribute('open')

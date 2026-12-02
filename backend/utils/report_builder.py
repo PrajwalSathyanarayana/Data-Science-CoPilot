@@ -5,7 +5,7 @@ cards with light borders, the amber caution box, the green "Checked" strip). Tex
 website ("Technical details", "How to check it") is printed in full. Charts are Plotly's own vector PDFs
 (utils/chart_export), placed on the page as self-contained blocks with pypdf, so they are identical to the
 website's: fpdf2 lays out the text and leaves a frame for each chart, then the charts are put in the frames.
-Charts an insight links to sit under that insight; the rest go to an "All charts" appendix.
+Charts an insight links to sit under that insight; the rest go to a final "More about your data" section.
 """
 import io
 import logging
@@ -13,12 +13,13 @@ import re
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
-from typing import Any, List, Mapping, Optional, Sequence, Tuple
+from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
 
 from fpdf import FPDF
 from pypdf import PdfReader, PdfWriter
 from pypdf.generic import ArrayObject, DecodedStreamObject, DictionaryObject, FloatObject, NameObject
 
+from ..config import MORE_CHARTS_NOTE, MORE_CHARTS_TITLE
 from ..models import CATEGORY_LABELS, AnalysisRun, Insight
 from .chart_export import EXPORT_HEIGHT, EXPORT_WIDTH, export_charts
 
@@ -256,14 +257,25 @@ def _spotted(pdf: ReportPdf, run: AnalysisRun) -> None:
               badges=[(label, palette)])
 
 
-def _insight(pdf: ReportPdf, insight: Insight, charts: Mapping[str, Mapping[str, Any]]) -> None:
+def _insight(pdf: ReportPdf, insight: Insight, charts: Mapping[str, Mapping[str, Any]], shown: Dict[str, int]) -> None:
+    """One insight card with its charts. A chart is drawn once, with the first insight that uses it; later ones
+    point back to it, as on the website and in the notebook."""
     badges = [("Key finding", "blue")] if insight.key_finding else []
     badges.append((CATEGORY_LABELS[insight.category], "green" if insight.category == "data_quality" else "orange"))
+    linked, earlier = [], []
+    for chart_id in insight.charts:
+        if chart_id not in charts:
+            continue
+        if chart_id in shown:
+            earlier.append(f'See "{_plain(charts[chart_id]["title"])}" with insight {shown[chart_id]} above.')
+        else:
+            shown[chart_id] = insight.number
+            linked.append(charts[chart_id])
     _card(pdf, [
         (_plain(insight.headline), "Inter", "B", 11.5, INK, 15),
         ("Technical details: " + _plain(insight.detail), "Inter", "", 9, MUTED, 12.5),
+        *[(line, "Inter", "", 9, MUTED, 12.5) for line in earlier],
     ], badges=badges)
-    linked = [charts[chart_id] for chart_id in insight.charts if chart_id in charts]
     if linked:
         _chart_row(pdf, linked, per_row=2 if len(linked) > 1 else 1)
 
@@ -277,16 +289,17 @@ def _insights(pdf: ReportPdf, run: AnalysisRun, charts: Mapping[str, Mapping[str
     if result.source == "llm" and result.insights:
         key = [i for i in result.insights if i.key_finding]
         rest = [i for i in result.insights if not i.key_finding]
+        shown: Dict[str, int] = {}  # chart id -> the insight it is drawn with
         if key:
             _heading(pdf, "Key findings")
             for insight in key:
-                _insight(pdf, insight, charts)
+                _insight(pdf, insight, charts, shown)
         for category in CATEGORY_ORDER:
             group = [i for i in rest if i.category == category]
             if group:
                 _heading(pdf, CATEGORY_LABELS[category])
                 for insight in group:
-                    _insight(pdf, insight, charts)
+                    _insight(pdf, insight, charts, shown)
         return
     if result.fallback_findings:
         _heading(pdf, "Findings", "The measured findings, grouped by kind.")
@@ -334,7 +347,7 @@ def _appendix(pdf: ReportPdf, unused: Sequence[Mapping[str, Any]]) -> None:
     if not unused:
         return
     pdf.add_page()
-    _heading(pdf, "All charts", "The charts no finding above points to, in the order the online report lists them.")
+    _heading(pdf, MORE_CHARTS_TITLE, MORE_CHARTS_NOTE)
     for chart in unused:
         # Each chart carries its own title, so no heading is repeated above it
         _chart_row(pdf, [chart], per_row=1)
@@ -361,13 +374,14 @@ def _place(writer: PdfWriter, page, chart_pdf: bytes, frame: ChartFrame, name: s
         resources[NameObject("/XObject")] = xobjects
     else:
         xobjects = xobjects.get_object()
-    xobjects[NameObject(name)] = writer._add_object(form)
+    # Stored compressed: a scatter chart's thousands of points would otherwise add several MB per chart
+    xobjects[NameObject(name)] = writer._add_object(form.flate_encode())
     scale = min(frame.width / float(box.width), frame.height / float(box.height))
     x = frame.x + (frame.width - float(box.width) * scale) / 2
     bottom = float(page.mediabox.height) - frame.y - float(box.height) * scale
     drawing = DecodedStreamObject()
     drawing.set_data(page.get_contents().get_data() + f"\nq {scale:.5f} 0 0 {scale:.5f} {x:.2f} {bottom:.2f} cm {name} Do Q\n".encode())
-    page[NameObject("/Contents")] = writer._add_object(drawing)
+    page[NameObject("/Contents")] = writer._add_object(drawing.flate_encode())
 
 
 def _write_missing(pdf: ReportPdf, frame: ChartFrame) -> None:

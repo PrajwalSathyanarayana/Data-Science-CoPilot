@@ -9,7 +9,7 @@ from typing import Any, Dict, List, Mapping, Optional, Sequence, Union
 import nbformat
 import pandas as pd
 
-from ..config import CHART_MAX_BOXES, OUTLIER_IQR_K, OUTLIER_RARE_PCT, REPORTS_DIR
+from ..config import CHART_MAX_BOXES, MORE_CHARTS_NOTE, MORE_CHARTS_TITLE, OUTLIER_IQR_K, OUTLIER_RARE_PCT, REPORTS_DIR
 from ..agents.planner import date_format_used
 from ..models import ColumnFlag, HypothesisResult, Insight, ToolResult
 from ..utils.file_handler import UNIT_DECIMALS, LoadedFile
@@ -549,7 +549,7 @@ def _insight_line(insight: Union[str, Insight]) -> str:
 def _insight_cells(nb: _Notebook, df: pd.DataFrame, insights: Sequence[Union[str, Insight]],
                    charts: Sequence[Mapping[str, Any]]) -> None:
     """The report's insights in its order, each followed by its charts, as on the report page: a chart appears once,
-    with the first insight that points to it. Charts no insight points to follow under "More charts"."""
+    with the first insight that points to it. Charts no insight points to follow under "More about your data"."""
     by_id = {c["id"]: c for c in charts}
     shown: Dict[str, int] = {}
     written = [i for i in insights if (_insight_line(i) if isinstance(i, str) else True)]
@@ -580,7 +580,7 @@ def _insight_cells(nb: _Notebook, df: pd.DataFrame, insights: Sequence[Union[str
 
     rest = [c for c in charts if c["id"] not in shown]
     if rest:
-        nb.markdown("## More charts" if shown else "## Charts")
+        nb.markdown(f"## {MORE_CHARTS_TITLE}\n\n{MORE_CHARTS_NOTE}" if shown else "## Charts")
         for chart in rest:
             _chart_cells(nb, df, chart)
 
