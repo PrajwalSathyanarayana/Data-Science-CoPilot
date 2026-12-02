@@ -1,6 +1,6 @@
 -- Strata: the first database schema.
 -- Run once in a Supabase project (SQL editor, or `supabase db push`). Accounts, passwords and linked Google /
--- Microsoft / GitHub sign-ins live in Supabase Auth (auth.users); these tables hold everything else.
+-- GitHub sign-ins live in Supabase Auth (auth.users); these tables hold everything else.
 --
 -- Who can see what is enforced here, by row level security, so a bug in the app can't leak another user's data:
 --   * a signed-in user reads only their own profile and reports, and edits only their names and username

@@ -99,7 +99,7 @@ class SignupDecision:
 
 def check_signup(db: AccountsDatabase, email: Optional[str], network: Optional[str], now: datetime) -> SignupDecision:
     """Whether a new account may be created: a real, permanent email address, and room left for this network.
-    `email` is None for a Google, Microsoft or GitHub sign-in that shares no address: only the network is checked."""
+    `email` is None for a Google or GitHub sign-in that shares no address: only the network is checked."""
     if email is not None:
         if email_domain(email) is None:
             return SignupDecision(False, "bad_email", MESSAGES["bad_email"])
