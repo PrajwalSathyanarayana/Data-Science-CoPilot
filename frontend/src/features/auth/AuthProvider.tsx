@@ -42,12 +42,15 @@ export function AuthProvider({
       enabled: client !== null,
       ready,
       viewer: viewerOf(session),
-      getToken: async ({ becomeGuest = false } = {}) => {
+      client,
+      getToken: async ({ becomeGuest = false, captchaToken } = {}) => {
         if (!client) return null
         const { data } = await client.auth.getSession()
         if (data.session) return data.session.access_token
         if (!becomeGuest) return null
-        const { data: signedIn, error } = await client.auth.signInAnonymously()
+        const { data: signedIn, error } = await client.auth.signInAnonymously(
+          captchaToken ? { options: { captchaToken } } : undefined,
+        )
         if (error || !signedIn.session) {
           throw new Error("We couldn't start a guest session. Please refresh the page and try again.")
         }

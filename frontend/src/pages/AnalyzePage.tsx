@@ -10,6 +10,7 @@ import { LimitNotice } from '@/features/analyze/LimitNotice'
 import { QuestionList } from '@/features/analyze/QuestionList'
 import { AUTO, TargetPicker } from '@/features/analyze/TargetPicker'
 import { settingsFrom } from '@/features/analyze/settings'
+import { BotCheck } from '@/features/auth/BotCheck'
 import { useAuth } from '@/features/auth/context'
 import { clearPreview, loadPreview } from '@/features/upload/previewStore'
 
@@ -24,6 +25,7 @@ export function AnalyzePage() {
   const [models, setModels] = useState(3)
   const [submitting, setSubmitting] = useState(false)
   const [failure, setFailure] = useState<ApiError | null>(null)
+  const [captcha, setCaptcha] = useState<string | null>(null) // the bot check, for becoming a guest
   const auth = useAuth()
   const usage = useUsage()
   const site = useSiteStatus()
@@ -61,7 +63,7 @@ export function AnalyzePage() {
     setSubmitting(true)
     setFailure(null)
     try {
-      const token = await auth.getToken({ becomeGuest: true })
+      const token = await auth.getToken({ becomeGuest: true, captchaToken: captcha ?? undefined })
       const started = await startAnalysis(preview!.preview_id, settingsFrom(target, answers, hypotheses, models), token)
       clearPreview()
       void queryClient.invalidateQueries({ queryKey: ['usage'] })
@@ -160,6 +162,7 @@ export function AnalyzePage() {
             <p className="m-0 max-w-[460px] text-sm text-muted">
               {unanswered > 0 ? `Answer the question${unanswered > 1 ? 's' : ''} above to continue.` : allowance}
             </p>
+            {auth.enabled && auth.viewer === 'none' && <BotCheck onToken={setCaptcha} />}
             <button
               type="button"
               onClick={() => void analyse()}
