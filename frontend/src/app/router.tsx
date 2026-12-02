@@ -1,6 +1,7 @@
 import { createBrowserRouter } from 'react-router'
 
 import { PageShell } from '@/components/layout/PageShell'
+import { AccountPage } from '@/pages/AccountPage'
 import { AnalyzePage } from '@/pages/AnalyzePage'
 import { HomePage } from '@/pages/HomePage'
 import { LegalPage } from '@/pages/LegalPage'
@@ -20,7 +21,7 @@ export const routes = [
       { path: '/reports', element: <MyReportsPage /> },
       { path: '/reports/:reportId', element: <ReportPage /> },
       { path: '/samples/:slug', element: <Placeholder title="Sample report" /> },
-      { path: '/account', element: <Placeholder title="Account" /> },
+      { path: '/account', element: <AccountPage /> },
       { path: '/signin', element: <SignInPage /> },
       { path: '/legal', element: <LegalPage /> },
       { path: '*', element: <NotFoundPage /> },
