@@ -204,11 +204,13 @@ strata/
 │       ├── lib/                     helpers (light/dark choice, screen size)
 │       ├── styles/                  colour tokens for light and dark
 │       └── assets/brand/            logo, mark and chatbot icon
+├── samples/                         the sample reports' datasets (made-up data)
 ├── supabase/
 │   └── migrations/                  database schema with row level security
 ├── scripts/
 │   ├── analyze_file.py              runs one file through the whole system (developer tool)
-│   ├── generate_sample_data.py      builds the sample datasets
+│   ├── generate_sample_data.py      builds the small test datasets
+│   ├── generate_example_data.py     builds the four made-up datasets behind the sample reports
 │   ├── make_frontend_fixtures.py    saves finished reports as test data for the website
 │   └── smoke/                       one smoke script per module, printing expected vs actual
 ├── tests/                           unit and regression tests, and the sample datasets
