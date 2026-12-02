@@ -35,8 +35,8 @@ someone under 18 has an account, contact us and we will delete it.
 
 ## 3. Information we collect
 
-- **Account details:** your email address, first and last name, and username. If you sign in with Google,
-  Microsoft or GitHub, we receive the basic profile that service shares (your name and email address). Passwords
+- **Account details:** your email address, first and last name, and username. If you sign in with Google
+  or GitHub, we receive the basic profile that service shares (your name and email address). Passwords
   are stored only in hashed form by our sign-in provider; we never see them.
 - **Files you upload:** the CSV or Excel file and the settings you choose. While you choose settings, the file is
   kept as uploaded for up to one hour. Once the analysis finishes, the file is deleted: we keep the report, not
@@ -85,7 +85,7 @@ We use the following providers to run Strata. Each receives only what it needs t
 | Our cloud hosting provider | Runs the Strata server | The data the server handles, while it processes it |
 | Resend | Sends service emails | Your email address and the message |
 | Cloudflare (Turnstile) | Checks that sign-ups come from a person, not a bot | Technical signals from your browser |
-| Google, Microsoft, GitHub | Optional sign-in | Only if you choose to sign in with one of them |
+| Google, GitHub | Optional sign-in | Only if you choose to sign in with one of them |
 
 ## 7. How long we keep it
 
