@@ -1,5 +1,5 @@
-// The home page's fixed text. The four samples are made-up datasets; each opens a real Strata report once the
-// example reports have been generated.
+// The home page's fixed text. The four samples are made-up datasets; each opens a real Strata report, made once by
+// scripts/make_examples.py (the slugs match backend/utils/examples.py, which a backend test checks).
 
 export const SAMPLES = [
   {
@@ -35,8 +35,8 @@ export const SAMPLES = [
     band: 'bg-band-5',
     file: 'customer_usage.csv',
     type: 'CSV',
-    question: 'Which groups of customers use the product alike?',
-    shows: 'No column to predict, so Strata suggests finding groups. Placeholders like "?" and a mostly empty column.',
+    question: 'What drives how much a customer spends each month?',
+    shows: 'No column chosen, so Strata suggests one: monthly spend. Placeholders like "?" and a mostly empty column.',
   },
 ] as const
 
