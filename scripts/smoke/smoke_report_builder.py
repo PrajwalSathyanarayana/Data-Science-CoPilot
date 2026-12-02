@@ -56,7 +56,7 @@ def main() -> None:
     runner.check("Letter pages", (612, 792), tuple(round(float(v)) for v in reader.pages[0].mediabox[2:]))
     runner.check("sections in the website's order", True, all(
         text.index(a) < text.index(b) for a, b in [("Spotted in your data", "Key findings"), ("Key findings", "What to test next"),
-                                                   ("What to test next", "Ways to find groups"), ("Checked:", "All charts")]))
+                                                   ("What to test next", "Ways to find groups"), ("Checked:", "More about your data")]))
     runner.check("number filled in by Python", True, "delivery_days & rating: Pearson -0.72." in text)
     runner.check("built in under a minute", True, seconds < 60)
     print(f"\n{result.pages} pages, {result.charts_placed} charts, {seconds:.1f} s")
