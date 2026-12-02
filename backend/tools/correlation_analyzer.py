@@ -484,7 +484,14 @@ def report_pairs(correlation: Mapping[str, Any]) -> List[Dict[str, Any]]:
     others = [p for p in rest if not (target_ok and p["involves_target"])]
     strong = [p for p in others if p["strength"] >= CORR_MIN_STRENGTH and not p.get("curve")][:CORR_SUMMARY_TOP]
     curves = [p for p in pairs if p.get("curve")][:CORR_SUMMARY_TOP]
-    return near + target + strong + curves
+    # A pair can be in two groups (a curved pair with the target), but is charted and re-checked once
+    listed, seen = [], set()
+    for pair in near + target + strong + curves:
+        key = frozenset(str(c) for c in pair["columns"])
+        if key not in seen:
+            seen.add(key)
+            listed.append(pair)
+    return listed
 
 
 # --- entry point ---

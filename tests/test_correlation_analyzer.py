@@ -7,7 +7,7 @@ import pandas as pd
 import pytest
 
 from backend.config import CORR_MIN_ROWS, PAIR_CHECK_MAX_COLUMNS, TOOL_SUMMARY_MAX_TOKENS
-from backend.tools.correlation_analyzer import analyze_correlations
+from backend.tools.correlation_analyzer import analyze_correlations, report_pairs
 from backend.utils.file_handler import load_file
 from backend.utils.token_manager import estimate_tokens
 from tests.test_planner import AWKWARD_INPUTS
@@ -264,3 +264,15 @@ def test_awkward_inputs_succeed_with_strict_json(make_df):
     assert result.success, result.error
     json.dumps(result.payload, allow_nan=False)
     assert estimate_tokens(result.summary) <= TOOL_SUMMARY_MAX_TOKENS
+
+
+def test_each_reported_pair_is_listed_once():
+    # In the customer usage sample, spend vs session length is both a target pair and a curve: it was charted twice
+    path = Path(__file__).parent.parent / "samples" / "customer_usage.csv"
+    df = load_file(path.read_bytes(), path.name).df
+    payload = analyze_correlations(df, target_column="monthly_spend_usd").payload
+    in_two_groups = [p for p in payload["pairs"] if p["involves_target"] and p.get("curve")]
+    assert in_two_groups, "the sample no longer has a curved target pair, so this test checks nothing"
+    keys = [frozenset(p["columns"]) for p in report_pairs(payload)]
+    assert len(keys) == len(set(keys))
+    assert frozenset(in_two_groups[0]["columns"]) in keys
