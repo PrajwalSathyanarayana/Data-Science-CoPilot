@@ -11,6 +11,7 @@ from .config import (
     CLEANUP_EVERY_SECONDS,
     CLEANUP_FIRST_RUN_SECONDS,
     EXAMPLES_DIR,
+    FAKE_AI,
     MAX_FILE_SIZE,
     SUPABASE_AUTH_HOOK_SECRET,
     UPLOAD_FORM_ALLOWANCE_BYTES,
@@ -19,6 +20,7 @@ from .routes import account, analyze, auth_hook, download, examples, health, pre
 from .utils.accounts import Accounts
 from .utils.accounts_setup import accounts_from_config, files_from_config
 from .utils.deletion import CleanupSchedule
+from .utils.fake_ai import DecliningClient
 from .utils.job_runner import JobRunner
 from .utils.report_files import LocalFiles, ReportFiles
 from .utils.report_store import INTERRUPTED_MESSAGE, ReportStore
@@ -35,6 +37,7 @@ def create_app(
     cleanup_every_seconds: Optional[float] = CLEANUP_EVERY_SECONDS,
     auth_hook_secret: str = SUPABASE_AUTH_HOOK_SECRET,
     examples_dir: str = EXAMPLES_DIR,
+    fake_ai: bool = FAKE_AI,
 ) -> FastAPI:
     """Build the app. Tests pass their own store (a temporary folder) and runner (a fake Claude client).
 
@@ -43,8 +46,11 @@ def create_app(
     the local reports folder otherwise. With accounts on, a clean-up runs every `cleanup_every_seconds`
     (None turns it off, for tests that run it themselves). `auth_hook_secret` checks Supabase's signature on its
     "before user created" calls; a malformed secret stops the app at start rather than refusing every sign-up.
-    `examples_dir` holds the committed sample reports (tests pass a folder of their own).
+    `examples_dir` holds the committed sample reports (tests pass a folder of their own). `fake_ai` (browser tests
+    only) gives the job runner a stand-in for Claude that declines everything; it is refused in production.
     """
+    if fake_ai and app_env.lower() == "production":
+        raise RuntimeError("STRATA_FAKE_AI is for browser tests only and can't be used in production")
     if accounts is None and app_env.lower() == "production":
         raise RuntimeError("Accounts must be configured in production: the site can't run without sign-in and limits")
     if app_env.lower() == "production" and (files is None or files.keeps_local):
@@ -58,7 +64,8 @@ def create_app(
         app.state.files = files or LocalFiles(app.state.store)
         if accounts is not None:
             accounts.mark_interrupted(INTERRUPTED_MESSAGE)
-        app.state.runner = runner or JobRunner(app.state.store, accounts=accounts, files=app.state.files)
+        app.state.runner = runner or JobRunner(app.state.store, accounts=accounts, files=app.state.files,
+                                               client=DecliningClient() if fake_ai else None)
         cleanup = None
         if accounts is not None and cleanup_every_seconds is not None:
             cleanup = CleanupSchedule(accounts, app.state.files, app.state.store,

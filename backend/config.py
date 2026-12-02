@@ -9,6 +9,8 @@ if not ANTHROPIC_ENV:
     raise ValueError("ANTHROPIC_API_KEY environment variable is not set. Please set it in the .env file or as an environment variable.")
 MAX_FILE_SIZE = int(os.getenv("MAX_UPLOAD_BYTES", default = "52428800"))
 APP_ENV = os.getenv("APP_ENV", default = "")
+# Browser tests only: a stand-in for Claude that declines every request, so nothing is spent. Never in production
+FAKE_AI = os.getenv("STRATA_FAKE_AI", default="") == "1"
 APP_PORT = int(os.getenv("APP_PORT", default = "5000"))
 
 ANALYSIS_MODEL = "claude-opus-5-5" # planner, insight generator, hypothesis agents
@@ -237,7 +239,8 @@ REPORT_FILES = ["report.pdf", "notebook.ipynb"]
 CSV_SNIFF_BYTES = 65536 # how much of a CSV is inspected to detect its separator (, ; tab |)
 ENCODING_SAMPLE_BYTES = 100000 # how much of a non-UTF-8 file is scanned to guess its encoding
 
-REPORTS_DIR = os.path.join(os.path.dirname(os.path.dirname(__file__)), "reports")
+# REPORTS_DIR can be moved for the browser tests, so they never write into the real reports folder
+REPORTS_DIR = os.getenv("REPORTS_DIR") or os.path.join(os.path.dirname(os.path.dirname(__file__)), "reports")
 # The section after the insights holding the charts no insight uses: same wording on the website, PDF and notebook
 MORE_CHARTS_TITLE = "More about your data"
 MORE_CHARTS_NOTE = ("Charts of the columns and pairs that no insight above uses. They show the data's shape; "
