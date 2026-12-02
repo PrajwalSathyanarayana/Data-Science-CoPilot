@@ -10,11 +10,12 @@ from .config import (
     APP_ENV,
     CLEANUP_EVERY_SECONDS,
     CLEANUP_FIRST_RUN_SECONDS,
+    EXAMPLES_DIR,
     MAX_FILE_SIZE,
     SUPABASE_AUTH_HOOK_SECRET,
     UPLOAD_FORM_ALLOWANCE_BYTES,
 )
-from .routes import account, analyze, auth_hook, download, health, preview, status
+from .routes import account, analyze, auth_hook, download, examples, health, preview, status
 from .utils.accounts import Accounts
 from .utils.accounts_setup import accounts_from_config, files_from_config
 from .utils.deletion import CleanupSchedule
@@ -33,6 +34,7 @@ def create_app(
     app_env: str = APP_ENV,
     cleanup_every_seconds: Optional[float] = CLEANUP_EVERY_SECONDS,
     auth_hook_secret: str = SUPABASE_AUTH_HOOK_SECRET,
+    examples_dir: str = EXAMPLES_DIR,
 ) -> FastAPI:
     """Build the app. Tests pass their own store (a temporary folder) and runner (a fake Claude client).
 
@@ -41,6 +43,7 @@ def create_app(
     the local reports folder otherwise. With accounts on, a clean-up runs every `cleanup_every_seconds`
     (None turns it off, for tests that run it themselves). `auth_hook_secret` checks Supabase's signature on its
     "before user created" calls; a malformed secret stops the app at start rather than refusing every sign-up.
+    `examples_dir` holds the committed sample reports (tests pass a folder of their own).
     """
     if accounts is None and app_env.lower() == "production":
         raise RuntimeError("Accounts must be configured in production: the site can't run without sign-in and limits")
@@ -69,6 +72,7 @@ def create_app(
     app = FastAPI(title="Strata", lifespan=lifespan)
     app.state.max_upload_bytes = max_upload_bytes
     app.state.accounts = accounts
+    app.state.examples_dir = examples_dir
     app.state.auth_hook_key = auth_hook.hook_key(auth_hook_secret) if auth_hook_secret else None
 
     app.add_middleware(
@@ -86,6 +90,7 @@ def create_app(
     app.include_router(status.router, prefix="/api", tags=["status"])
     app.include_router(download.router, prefix="/api", tags=["download"])
     app.include_router(health.router, prefix="/api", tags=["health"])
+    app.include_router(examples.router, prefix="/api", tags=["examples"])
     app.include_router(account.router, prefix="/api", tags=["account"])
     app.include_router(auth_hook.router, prefix="/api", tags=["auth"])
     return app

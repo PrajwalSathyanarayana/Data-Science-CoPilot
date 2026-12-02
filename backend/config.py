@@ -238,6 +238,12 @@ CSV_SNIFF_BYTES = 65536 # how much of a CSV is inspected to detect its separator
 ENCODING_SAMPLE_BYTES = 100000 # how much of a non-UTF-8 file is scanned to guess its encoding
 
 REPORTS_DIR = os.path.join(os.path.dirname(os.path.dirname(__file__)), "reports")
+# The section after the insights holding the charts no insight uses: same wording on the website, PDF and notebook
+MORE_CHARTS_TITLE = "More about your data"
+MORE_CHARTS_NOTE = ("Charts of the columns and pairs that no insight above uses. They show the data's shape; "
+                    "nothing in them stood out enough for an insight.")
+# The four sample reports on made-up data, made once by scripts/make_examples.py and committed
+EXAMPLES_DIR = os.path.join(os.path.dirname(os.path.dirname(__file__)), "examples")
 # One line per analysis with sizes, timings, tokens and cost - never any data from the upload or its file name
 METRICS_LOG_PATH = os.getenv("METRICS_LOG_PATH", default=os.path.join(os.path.dirname(os.path.dirname(__file__)), "metrics", "runs.jsonl"))
 ALLOWED_ORIGINS = os.getenv("ALLOWED_ORIGINS", default = "http://localhost:8501").split(',')
