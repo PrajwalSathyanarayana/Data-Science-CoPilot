@@ -1,0 +1,10 @@
+{
+ "report_id": "4f111701dc7649aa81f5a1268e18cf65",
+ "dataset_name": "city_energy_daily.csv",
+ "created_at": "2026-12-02T21:29:13.315148Z",
+ "finished_at": "2026-12-02T21:30:57.909503Z",
+ "settings": {
+  "target_column": "energy_mwh",
+  "date_dayfirst": true
+ }
+}

@@ -1,0 +1,9 @@
+{
+ "report_id": "562bc7401eef43109042cb923c7ff931",
+ "dataset_name": "hospital_readmissions.xlsx",
+ "created_at": "2026-12-02T21:26:25.825948Z",
+ "finished_at": "2026-12-02T21:27:51.329890Z",
+ "settings": {
+  "target_column": "readmitted_30d"
+ }
+}
