@@ -1,8 +1,10 @@
 import type { User } from '@supabase/supabase-js'
+import { useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 
 import { useAuth } from '@/features/auth/context'
+import { keepGuestTicket, moveGuestReport } from '@/features/auth/guestMove'
 import { OAuthButtons } from '@/features/auth/OAuthButtons'
 import { createProfile, fetchProfile, profileHints, signUpNotes } from '@/features/auth/profiles'
 import { SignInForm } from '@/features/auth/SignInForm'
@@ -32,6 +34,7 @@ export function SignInPage() {
   const client = auth.client ?? null
   const [params] = useSearchParams()
   const navigate = useNavigate()
+  const queryClient = useQueryClient()
   const [tab, setTab] = useState<'signin' | 'signup'>(params.get('mode') === 'signup' ? 'signup' : 'signin')
   const [step, setStep] = useState<Step>({ kind: 'checking' })
   const next = safeNext(params.get('next'))
@@ -45,6 +48,8 @@ export function SignInPage() {
     const user = data.session?.user
     if (!user || user.is_anonymous) {
       setStep((s) => (s.kind === 'checking' ? { kind: 'form' } : s))
+      // A guest's ticket is ready before they press anything (each sign-in also makes sure of it)
+      if (user) void keepGuestTicket(client)
       return
     }
     const level = await client.auth.mfa.getAuthenticatorAssuranceLevel()
@@ -52,6 +57,8 @@ export function SignInPage() {
       setStep({ kind: 'code' })
       return
     }
+    // Signed in for good: a report made as a guest in this browser moves to this account
+    if ((await moveGuestReport(client)) > 0) void queryClient.invalidateQueries({ queryKey: ['my-reports'] })
     if (resetting) {
       setStep({ kind: 'reset' })
       return
@@ -78,7 +85,7 @@ export function SignInPage() {
     }
     if (needs.needsProfile || needs.needsPassword || needs.needsTerms) setStep({ kind: 'finish', user, ...needs })
     else navigate(next, { replace: true })
-  }, [client, navigate, next, resetting])
+  }, [client, navigate, next, queryClient, resetting])
 
   useEffect(() => {
     if (!auth.ready) return
@@ -132,6 +139,7 @@ export function SignInPage() {
   } else {
     const guest = auth.viewer === 'guest'
     const signingUp = tab === 'signup'
+    const keepTicket = guest && !signingUp ? () => keepGuestTicket(client) : undefined
     body = (
       <div className="flex flex-col gap-6">
         <div
@@ -154,12 +162,16 @@ export function SignInPage() {
         </div>
         <h1 className="m-0 text-[28px] font-bold">{signingUp ? 'Create your Strata account' : 'Welcome back'}</h1>
         {guest && !signingUp && (
-          <p className="m-0 rounded-xl border border-warn-line bg-warn-bg px-4 py-3 text-sm text-warn">
-            You're using Strata as a guest. To keep your guest report, create an account instead: signing in to a
-            different account leaves it behind.
+          <p className="m-0 rounded-xl border border-good-line bg-good-bg px-4 py-3 text-sm text-text">
+            You're using Strata as a guest. Your guest report moves to your account when you sign in.
           </p>
         )}
-        <OAuthButtons client={client} guest={guest} returnTo={returnTo(`/signin?next=${encodeURIComponent(next)}`)} />
+        <OAuthButtons
+          client={client}
+          link={guest && signingUp}
+          returnTo={returnTo(`/signin?next=${encodeURIComponent(next)}`)}
+          beforeSignIn={keepTicket}
+        />
         <div className="flex items-center gap-3 text-sm text-faint">
           <span className="h-px flex-1 bg-line" />
           or with email
@@ -176,6 +188,7 @@ export function SignInPage() {
         ) : (
           <SignInForm
             client={client}
+            beforeSignIn={keepTicket}
             returnTo={returnTo}
             onSignedIn={() => void resolve()}
             onEmailSent={({ kind, email }) => setStep({ kind: 'sent', sent: kind, email })}

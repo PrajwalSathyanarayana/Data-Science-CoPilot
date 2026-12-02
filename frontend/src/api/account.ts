@@ -3,8 +3,9 @@ import { z } from 'zod'
 import { authHeader } from './analyze'
 import { apiFetch, apiUrl, ApiError, errorFrom, NETWORK_PROBLEM } from './client'
 
-// The account page's two server calls: downloading your data (GET /api/me/export) and deleting the account
-// (DELETE /api/me). Everything else on the page talks to Supabase directly with the person's own sign-in.
+// The account's own server calls: downloading your data (GET /api/me/export), deleting the account
+// (DELETE /api/me), and moving a guest's report to the account they sign in to. Everything else on the account
+// page talks to Supabase directly with the person's own sign-in.
 
 // Saves the export as a file on the person's computer, with the name the server chose
 export async function downloadMyData(token: string | null): Promise<void> {
@@ -35,4 +36,22 @@ export async function deleteAccount(confirm: string, token: string | null): Prom
     headers: { 'Content-Type': 'application/json', ...authHeader(token) },
     body: JSON.stringify({ confirm }),
   })
+}
+
+const GuestTicket = z.object({ ticket: z.string(), expires_at: z.string() })
+export type GuestTicket = z.infer<typeof GuestTicket>
+
+// Asked for with the guest's own sign-in, just before they sign in to an account they already have
+export function requestGuestTicket(token: string): Promise<GuestTicket> {
+  return apiFetch('/api/me/guest-ticket', GuestTicket, { method: 'POST', headers: authHeader(token) })
+}
+
+// With the account's sign-in: moves that guest's report to the account. Returns how many moved
+export async function claimGuestReport(ticket: string, token: string): Promise<number> {
+  const answer = await apiFetch('/api/me/claim-guest-report', z.object({ moved: z.number() }), {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...authHeader(token) },
+    body: JSON.stringify({ ticket }),
+  })
+  return answer.moved
 }
