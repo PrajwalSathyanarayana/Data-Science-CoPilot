@@ -25,7 +25,7 @@ from typing import Any, Callable, Dict, List, Optional, Protocol, Set, Tuple
 
 from fastapi import HTTPException, Request
 
-from ..config import GUEST_REPORT_KEEP_DAYS, TWO_STEP_CHECK_SECONDS
+from ..config import GUEST_REPORT_KEEP_DAYS, TWO_STEP_CHECK_SECONDS, USER_REPORTS_PER_DAY, USER_REPORTS_PER_MONTH
 from ..db import AccountsDatabase, FailureKind, ReportRecord
 from ..models import AnalysisRun
 from .metrics_log import llm_totals
@@ -223,5 +223,8 @@ class Accounts:
             "reason": decision.reason,  # the same reasons a refused analysis gives
             "reports_left_today": decision.reports_left_today,
             "reports_left_this_month": decision.reports_left_this_month,
+            # The limits themselves, so the account page can show "1 of 2" without its own copy of the numbers
+            "reports_per_day": None if caller.is_guest else USER_REPORTS_PER_DAY,
+            "reports_per_month": None if caller.is_guest else USER_REPORTS_PER_MONTH,
             "is_guest": caller.is_guest,
         }

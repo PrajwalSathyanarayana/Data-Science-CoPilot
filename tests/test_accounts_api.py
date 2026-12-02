@@ -101,7 +101,7 @@ def test_usage_shows_whats_left(site):
     client, runner, _, _ = site
     assert client.get("/api/me/usage", headers=PRIYA).json() == {
         "can_start": True, "message": None, "reason": None, "reports_left_today": 2, "reports_left_this_month": 10,
-        "is_guest": False,
+        "reports_per_day": 2, "reports_per_month": 10, "is_guest": False,
     }
     finish(client, runner, upload(client, PRIYA), PRIYA)
     assert client.get("/api/me/usage", headers=PRIYA).json()["reports_left_today"] == 1
@@ -242,3 +242,40 @@ def test_usernames_need_the_account_system(tmp_path):
     store = ReportStore(str(tmp_path))
     with TestClient(create_app(store, JobRunner(store, client=ScriptedClient([])))) as client:
         assert client.get("/api/usernames/priya").status_code == 404
+
+
+# ---------------------------------------------------------------------------
+# Download your data
+# ---------------------------------------------------------------------------
+
+def test_download_your_data_has_the_profile_and_every_report(site):
+    from backend.db import Profile
+    client, runner, db, _ = site
+    db.save_profile(Profile(id="user-priya", first_name="Priya", last_name="S", username="Priya_S", created_at=NOW))
+    done = finish(client, runner, upload(client, PRIYA), PRIYA)
+    finish(client, runner, upload(client, SAM), SAM)
+    response = client.get("/api/me/export", headers=PRIYA)
+    assert response.status_code == 200
+    assert response.headers["content-disposition"].startswith('attachment; filename="strata-data-')
+    data = response.json()
+    assert data["account"]["username"] == "Priya_S"
+    assert [r["report_id"] for r in data["reports"]] == [done["report_id"]]  # Sam's report isn't in it
+    report = data["reports"][0]
+    assert (report["dataset_name"], report["status"]) == ("weather_ddmm.csv", "done")
+    assert report["result"] == done["result"]  # the same as the report page shows
+    text = response.text
+    assert "cost_usd" not in text and "input_tokens" not in text  # what stays on the server stays there
+
+
+def test_download_your_data_leaves_out_deleted_reports(site):
+    client, runner, _, _ = site
+    report_id = finish(client, runner, upload(client, PRIYA), PRIYA)["report_id"]
+    assert client.delete(f"/api/me/reports/{report_id}", headers=PRIYA).status_code == 204
+    assert client.get("/api/me/export", headers=PRIYA).json()["reports"] == []
+
+
+def test_guests_have_no_account_data_to_download(site):
+    client, _, _, _ = site
+    response = client.get("/api/me/export", headers=GUEST)
+    assert response.status_code == 403
+    assert client.get("/api/me/export").status_code == 401

@@ -5,6 +5,8 @@ GET    /api/usernames/<name>     whether a username can be chosen (sign-up form)
 GET    /api/me/usage             whether the caller can start a report now, and what's left today and this month
 GET    /api/me/reports           the caller's reports, newest first, with the step a running one is on; a guest's
                                  carry "expires_at" for the countdown
+GET    /api/me/export            download your data: profile, email and every report's results, as one JSON file
+                                 (403 guest)
 DELETE /api/me/reports/<id>      delete one report and all its files (204; 404 not theirs; 409 still running)
 DELETE /api/me                   delete the account: {"confirm": "<username>"} (204; 400 wrong; 403 guest; 409 running)
 In open mode (no accounts configured) there are no limits: /api/site reports nothing to show, /api/me/* is 404.
@@ -13,6 +15,7 @@ import re
 from typing import Any, Dict
 
 from fastapi import APIRouter, HTTPException, Request, Response
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 from ..utils.deletion import delete_account, delete_report
@@ -84,6 +87,44 @@ def delete_my_report(report_id: str, request: Request) -> Response:
     accounts = _accounts(request)
     delete_report(accounts, request.app.state.files, accounts.identify(request), report_id)
     return Response(status_code=204)
+
+
+GUEST_HAS_NO_DATA = "Guests don't have an account to download. Create one to keep your report."
+
+
+@router.get("/me/export")
+def export_my_data(request: Request) -> JSONResponse:
+    """Everything we hold about the caller that they can see: the profile, the email they sign in with, and each
+    report with what its page shows. Costs, tokens and the full analysis details stay on the server, as on the
+    report page. Downloaded as one file, so it can be kept or handed to another service."""
+    accounts = _accounts(request)
+    identity = accounts.identify(request)
+    if identity.is_guest:
+        raise HTTPException(status_code=403, detail=GUEST_HAS_NO_DATA)
+    files = request.app.state.files
+    profile = accounts.db.get_profile(identity.user_id)
+    reports = []
+    for record in accounts.reports_for(identity):
+        reports.append({
+            "report_id": record.id, "dataset_name": record.dataset_name, "status": record.status,
+            "created_at": record.created_at.isoformat(),
+            "finished_at": record.finished_at.isoformat() if record.finished_at else None,
+            "error": record.error,
+            "result": files.public_report(record.id) if record.status == "done" else None,
+        })
+    body = {
+        "exported_at": utc_now().isoformat(),
+        "account": {
+            "email": accounts.db.user_email(identity.user_id),
+            "username": profile.username if profile else None,
+            "first_name": profile.first_name if profile else None,
+            "last_name": profile.last_name if profile else None,
+            "created_at": profile.created_at.isoformat() if profile else None,
+        },
+        "reports": reports,
+    }
+    name = f"strata-data-{utc_now().date().isoformat()}.json"
+    return JSONResponse(body, headers={"Content-Disposition": f'attachment; filename="{name}"'})
 
 
 class DeleteAccount(BaseModel):
