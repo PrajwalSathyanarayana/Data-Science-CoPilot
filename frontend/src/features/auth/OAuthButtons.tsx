@@ -45,11 +45,14 @@ const PROVIDERS: { id: Provider; label: string; icon: React.ReactNode }[] = [
 
 interface Props {
   client: SupabaseClient
-  guest: boolean
+  // Creating an account as a guest: the provider is added to the guest's own sign-in, so it keeps its ID. Signing
+  // in uses the provider's account as it is (linking it would fail when that account already exists)
+  link: boolean
   returnTo: string // where the provider sends the person back to
+  beforeSignIn?: () => Promise<void> // e.g. keeping a guest's ticket before the guest's sign-in is replaced
 }
 
-export function OAuthButtons({ client, guest, returnTo }: Props) {
+export function OAuthButtons({ client, link, returnTo, beforeSignIn }: Props) {
   const [error, setError] = useState('')
   const [busy, setBusy] = useState<Provider | null>(null)
 
@@ -57,7 +60,8 @@ export function OAuthButtons({ client, guest, returnTo }: Props) {
     setBusy(provider)
     setError('')
     const options = { redirectTo: returnTo }
-    const { error: failed } = guest
+    if (beforeSignIn) await beforeSignIn()
+    const { error: failed } = link
       ? await client.auth.linkIdentity({ provider, options })
       : await client.auth.signInWithOAuth({ provider, options })
     // On success the browser is already leaving for the provider's page

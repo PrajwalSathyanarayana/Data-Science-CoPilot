@@ -18,13 +18,14 @@ interface Props {
   returnTo: (path: string) => string // this site's address for a path, for links in emails
   onSignedIn: () => void
   onEmailSent: (sent: EmailSent) => void
+  beforeSignIn?: () => Promise<void> // e.g. keeping a guest's ticket before the guest's sign-in is replaced
 }
 
 const BOT_CHECK_WAIT = 'The bot check is still running. Please try again in a moment.'
 // The only problems said out loud when emailing a link: they don't depend on whether the account exists
 const SAID_FOR_EMAILS = new Set(['over_email_send_rate_limit', 'over_request_rate_limit', 'captcha_failed'])
 
-export function SignInForm({ client, returnTo, onSignedIn, onEmailSent }: Props) {
+export function SignInForm({ client, returnTo, onSignedIn, onEmailSent, beforeSignIn }: Props) {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [tried, setTried] = useState(false)
@@ -46,6 +47,7 @@ export function SignInForm({ client, returnTo, onSignedIn, onEmailSent }: Props)
     }
     setBusy(true)
     setFailure('')
+    if (beforeSignIn) await beforeSignIn()
     const { error } = await action()
     botCheck.current?.reset()
     setBusy(false)

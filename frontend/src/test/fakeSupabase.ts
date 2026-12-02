@@ -34,7 +34,8 @@ export function fakeSupabase(setup: FakeSetup = {}) {
   let twoStep = setup.twoStep ?? false
   let pending: string | null = null // an authenticator app being set up
   let identities = (setup.identities ?? [{ provider: 'email' }]).map((i, n) => ({ id: `identity-${n}`, ...i }))
-  const session = () => (user ? { user, access_token: 'token' } : null)
+  // Each sign-in has its own token, so tests can tell which one a request was sent with
+  const session = () => (user ? { user, access_token: `token-${user.id}` } : null)
 
   const auth = {
     getSession: vi.fn(async () => ({ data: { session: session() }, error: null })),
