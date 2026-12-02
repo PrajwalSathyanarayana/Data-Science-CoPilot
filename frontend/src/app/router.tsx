@@ -7,6 +7,7 @@ import { MyReportsPage } from '@/pages/MyReportsPage'
 import { NotFoundPage } from '@/pages/NotFoundPage'
 import { Placeholder } from '@/pages/Placeholder'
 import { ReportPage } from '@/pages/ReportPage'
+import { SignInPage } from '@/pages/SignInPage'
 
 // Every address on the site. The charting library loads only when a chart is drawn, so other pages stay light.
 export const routes = [
@@ -19,7 +20,7 @@ export const routes = [
       { path: '/reports/:reportId', element: <ReportPage /> },
       { path: '/samples/:slug', element: <Placeholder title="Sample report" /> },
       { path: '/account', element: <Placeholder title="Account" /> },
-      { path: '/signin', element: <Placeholder title="Sign in" /> },
+      { path: '/signin', element: <SignInPage /> },
       { path: '/legal', element: <Placeholder title="Privacy and Terms" /> },
       { path: '*', element: <NotFoundPage /> },
     ],
