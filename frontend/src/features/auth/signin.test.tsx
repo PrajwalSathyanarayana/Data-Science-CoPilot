@@ -174,10 +174,120 @@ describe('creating an account', () => {
     )
   })
 
-  it('a guest is warned that signing in to another account leaves their report behind', async () => {
+  it('a guest creating an account with Google links it to their own sign-in', async () => {
+    guestServer()
+    const fake = fakeSupabase({ user: { id: 'anon-1', is_anonymous: true } })
+    const user = userEvent.setup()
+    renderAt('/signin?mode=signup', authWith(fake.client, 'guest'))
+    await user.click(await screen.findByRole('button', { name: /Google/ }))
+    await waitFor(() => expect(fake.auth.linkIdentity).toHaveBeenCalled())
+    expect(fake.auth.signInWithOAuth).not.toHaveBeenCalled()
+  })
+})
+
+// ---------------------------------------------------------------------------
+// A guest signs in to an account they already have: their report comes with them
+// ---------------------------------------------------------------------------
+
+const TICKET = { ticket: 'anon-1.1900000000.sig', expires_at: '2099-01-01T00:00:00+00:00' }
+const KEPT = 'strata.guest-report-ticket'
+
+function guestServer(moved = 1, claimStatus = 200) {
+  const calls: { path: string; token: string | null; body?: unknown }[] = []
+  server.use(
+    http.post('*/api/me/guest-ticket', ({ request }) => {
+      calls.push({ path: 'ticket', token: request.headers.get('Authorization') })
+      return HttpResponse.json(TICKET)
+    }),
+    http.post('*/api/me/claim-guest-report', async ({ request }) => {
+      calls.push({ path: 'claim', token: request.headers.get('Authorization'), body: await request.json() })
+      return claimStatus === 200
+        ? HttpResponse.json({ moved })
+        : HttpResponse.json({ detail: 'not valid' }, { status: claimStatus })
+    }),
+  )
+  return calls
+}
+
+describe("a guest's report follows them to their account", () => {
+  it('says so on the Sign in tab', async () => {
+    guestServer()
     const fake = fakeSupabase({ user: { id: 'anon-1', is_anonymous: true } })
     renderAt('/signin', authWith(fake.client, 'guest'))
-    expect(await screen.findByText(/To keep your guest report, create an account instead/)).toBeInTheDocument()
+    expect(
+      await screen.findByText(
+        "You're using Strata as a guest. Your guest report moves to your account when you sign in.",
+      ),
+    ).toBeInTheDocument()
+  })
+
+  it('with email and password: the ticket is asked for as the guest, and used as the account', async () => {
+    const calls = guestServer()
+    const fake = fakeSupabase({ user: { id: 'anon-1', is_anonymous: true }, profile: { id: 'user-1' } })
+    const user = userEvent.setup()
+    const { router } = renderAt('/signin', authWith(fake.client, 'guest'))
+    await user.type(await screen.findByLabelText('Email'), 'priya@example.com')
+    await user.type(screen.getByLabelText('Password'), 'Rainfall42mm')
+    await user.click(screen.getByRole('button', { name: 'Sign in' }))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/reports'))
+    expect(calls[0]).toEqual({ path: 'ticket', token: 'Bearer token-anon-1' })
+    expect(calls.at(-1)).toEqual({ path: 'claim', token: 'Bearer token-user-1', body: { ticket: TICKET.ticket } })
+    expect(localStorage.getItem(KEPT)).toBeNull() // used once
+  })
+
+  it('with Google: signs in to the existing account (not linking it), with the ticket kept first', async () => {
+    const calls = guestServer()
+    const fake = fakeSupabase({ user: { id: 'anon-1', is_anonymous: true } })
+    const user = userEvent.setup()
+    renderAt('/signin', authWith(fake.client, 'guest'))
+    await user.click(await screen.findByRole('button', { name: /Google/ }))
+    await waitFor(() => expect(fake.auth.signInWithOAuth).toHaveBeenCalled())
+    expect(fake.auth.linkIdentity).not.toHaveBeenCalled()
+    expect(calls.map((c) => c.path)).toContain('ticket')
+    expect(JSON.parse(localStorage.getItem(KEPT)!)).toEqual(TICKET)
+  })
+
+  it('coming back from Google as the account, the report moves', async () => {
+    const calls = guestServer()
+    localStorage.setItem(KEPT, JSON.stringify(TICKET))
+    const fake = fakeSupabase({ user: { id: 'user-3', email: 'sam@example.com' }, profile: { id: 'user-3' } })
+    const { router } = renderAt('/signin', authWith(fake.client, 'account'))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/reports'))
+    expect(calls).toEqual([{ path: 'claim', token: 'Bearer token-user-3', body: { ticket: TICKET.ticket } }])
+  })
+
+  it('with two-step sign-in on, the report moves only after the code', async () => {
+    const calls = guestServer()
+    const fake = fakeSupabase({ user: { id: 'anon-1', is_anonymous: true }, twoStep: true, profile: { id: 'user-1' } })
+    const user = userEvent.setup()
+    const { router } = renderAt('/signin', authWith(fake.client, 'guest'))
+    await user.type(await screen.findByLabelText('Email'), 'priya@example.com')
+    await user.type(screen.getByLabelText('Password'), 'Rainfall42mm')
+    await user.click(screen.getByRole('button', { name: 'Sign in' }))
+    await screen.findByRole('heading', { name: 'Enter your sign-in code' })
+    expect(calls.some((c) => c.path === 'claim')).toBe(false)
+    await user.type(screen.getByLabelText('6-digit code'), '123456')
+    await user.click(screen.getByRole('button', { name: 'Verify' }))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/reports'))
+    expect(calls.filter((c) => c.path === 'claim')).toHaveLength(1)
+  })
+
+  it('a ticket the server refuses is dropped, and the sign-in still finishes', async () => {
+    guestServer(0, 400)
+    localStorage.setItem(KEPT, JSON.stringify(TICKET))
+    const fake = fakeSupabase({ user: { id: 'user-3' }, profile: { id: 'user-3' } })
+    const { router } = renderAt('/signin', authWith(fake.client, 'account'))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/reports'))
+    expect(localStorage.getItem(KEPT)).toBeNull()
+  })
+
+  it('an expired ticket is never sent', async () => {
+    const calls = guestServer()
+    localStorage.setItem(KEPT, JSON.stringify({ ...TICKET, expires_at: '2020-01-01T00:00:00Z' }))
+    const fake = fakeSupabase({ user: { id: 'user-3' }, profile: { id: 'user-3' } })
+    const { router } = renderAt('/signin', authWith(fake.client, 'account'))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/reports'))
+    expect(calls).toEqual([])
   })
 })
 
