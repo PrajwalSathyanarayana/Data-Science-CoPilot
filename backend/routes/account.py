@@ -1,6 +1,7 @@
 """FastAPI routes — the site's budget banner, and a signed-in person's allowance, reports and account.
 
 GET    /api/site                 {"warning", "paused", "banner"}: shown to everyone; no amounts leave the server
+GET    /api/usernames/<name>     whether a username can be chosen (sign-up form), without saying who has it
 GET    /api/me/usage             whether the caller can start a report now, and what's left today and this month
 GET    /api/me/reports           the caller's reports, newest first, with the step a running one is on; a guest's
                                  carry "expires_at" for the countdown
@@ -8,6 +9,7 @@ DELETE /api/me/reports/<id>      delete one report and all its files (204; 404 n
 DELETE /api/me                   delete the account: {"confirm": "<username>"} (204; 400 wrong; 403 guest; 409 running)
 In open mode (no accounts configured) there are no limits: /api/site reports nothing to show, /api/me/* is 404.
 """
+import re
 from typing import Any, Dict
 
 from fastapi import APIRouter, HTTPException, Request, Response
@@ -35,6 +37,26 @@ def site(request: Request) -> Dict[str, Any]:
     status = site_status(accounts.db, accounts.now())
     banner = MESSAGES["site_paused"] if status.paused else WARNING_BANNER if status.warning else None
     return {"warning": status.warning, "paused": status.paused, "banner": banner}
+
+
+USERNAME = re.compile(r"^[A-Za-z0-9_]{3,30}$")
+# Names that would look like they speak for the site
+RESERVED_USERNAMES = {"admin", "administrator", "strata", "support", "help", "root", "system", "moderator", "staff",
+                      "security", "official", "api", "null", "undefined"}
+
+
+@router.get("/usernames/{username}")
+def username_available(username: str, request: Request) -> Dict[str, Any]:
+    """Whether a username can be chosen, asked while someone types it on the sign-up form. Says nothing about
+    who has it. The database's unique rule still decides when the profile is saved."""
+    accounts = _accounts(request)
+    if not USERNAME.match(username):
+        return {"username": username, "available": False, "reason": "Use 3 to 30 letters, digits or underscores."}
+    if username.lower() in RESERVED_USERNAMES:
+        return {"username": username, "available": False, "reason": "That username is reserved. Try another."}
+    if accounts.db.username_taken(username):
+        return {"username": username, "available": False, "reason": "That username is taken. Try another."}
+    return {"username": username, "available": True, "reason": None}
 
 
 @router.get("/me/usage")

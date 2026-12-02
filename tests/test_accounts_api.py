@@ -216,3 +216,29 @@ def test_ai_unreachable_counts_as_our_failure():
     run = run_analysis(load_file(WEATHER, "w.csv"), client=ScriptedClient([error]))
     assert failure_kind(None, run) == "ai_unavailable"
     assert failure_kind("file_unreadable", run) == "file_unreadable"
+
+
+# ---------------------------------------------------------------------------
+# Choosing a username on the sign-up form
+# ---------------------------------------------------------------------------
+
+def test_a_username_is_available_until_someone_has_it_in_any_case(site):
+    from backend.db import Profile
+    client, _, db, _ = site
+    assert client.get("/api/usernames/Priya_S").json() == {"username": "Priya_S", "available": True, "reason": None}
+    db.save_profile(Profile(id="user-priya", first_name="Priya", last_name="S", username="Priya_S", created_at=NOW))
+    taken = client.get("/api/usernames/priya_s").json()
+    assert (taken["available"], taken["reason"]) == (False, "That username is taken. Try another.")
+
+
+def test_a_username_must_fit_the_rule_and_not_be_reserved(site):
+    client, _, _, _ = site
+    assert client.get("/api/usernames/ab").json()["reason"] == "Use 3 to 30 letters, digits or underscores."
+    assert client.get("/api/usernames/has-dash").json()["available"] is False
+    assert client.get("/api/usernames/Admin").json()["reason"] == "That username is reserved. Try another."
+
+
+def test_usernames_need_the_account_system(tmp_path):
+    store = ReportStore(str(tmp_path))
+    with TestClient(create_app(store, JobRunner(store, client=ScriptedClient([])))) as client:
+        assert client.get("/api/usernames/priya").status_code == 404
