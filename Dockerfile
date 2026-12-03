@@ -28,5 +28,6 @@ COPY --chown=user samples samples
 USER user
 EXPOSE 8080
 # One process: analyses run as background jobs inside it, on the port the host gives (PORT, else 8080). The
-# visitor's address is read from the forwarding proxies' header, so per-network limits count each visitor
+# visitor's address is read from the proxy's header, so per-network limits count each visitor. Trusting any sender
+# is safe only because the container can be reached through Railway's proxy alone, which replaces that header
 CMD ["sh", "-c", "exec uvicorn backend.app:app --host 0.0.0.0 --port ${PORT:-8080} --proxy-headers --forwarded-allow-ips '*'"]

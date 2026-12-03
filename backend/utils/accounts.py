@@ -76,8 +76,10 @@ class FakeAuthenticator:
 
 
 def client_ip(request: Request) -> Optional[str]:
-    """The caller's IP address as the server sees it. Behind the host's proxy, this is set up at deployment to read
-    the proxy's forwarded address, and only from that trusted proxy."""
+    """The caller's IP address as the server sees it. On Railway every request arrives through Railway's own proxy,
+    which replaces X-Forwarded-For with the address that connected to it (a made-up header from the caller is
+    dropped), and uvicorn reads that header (--proxy-headers in the Dockerfile). The website calls the server
+    directly, so this is the visitor's own address, not a forwarding site's."""
     return request.client.host if request.client is not None else None
 
 
