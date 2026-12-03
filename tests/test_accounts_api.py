@@ -20,6 +20,7 @@ NOW = datetime(2026, 11, 29, 15, tzinfo=timezone.utc)
 PRIYA = {"Authorization": "Bearer priya-token"}
 SAM = {"Authorization": "Bearer sam-token"}
 GUEST = {"Authorization": "Bearer guest-token"}
+SIGNED_UP = {"Authorization": "Bearer signed-up-token"}
 DECLINED = make_response("", stop_reason="refusal")
 
 
@@ -30,7 +31,9 @@ def site(tmp_path):
     store = ReportStore(str(tmp_path))
     db, notifier = FakeDatabase(), RecordingNotifier()
     auth = FakeAuthenticator({"priya-token": Identity("user-priya", False), "sam-token": Identity("user-sam", False),
-                              "guest-token": Identity("anon-1", True)})
+                              "guest-token": Identity("anon-1", True),
+                              # the same person after signing up from the guest session: same ID, now an account
+                              "signed-up-token": Identity("anon-1", False)})
     accounts = Accounts(db, auth, notifier, now=lambda: NOW)
     claude = ScriptedClient([answer(**WEATHER_ANSWER), DECLINED, DECLINED] * 10)
     runner = JobRunner(store, client=claude, metrics=MetricsLog(os.path.join(store.root, "metrics.jsonl")), accounts=accounts)
@@ -95,6 +98,22 @@ def test_a_guest_gets_one_report(site):
     response = upload(client, GUEST)
     assert response.status_code == 429 and response.json()["detail"]["reason"] == "guest_used"
     assert response.json()["detail"]["resets_on"] is None  # it doesn't reset: signing up does
+
+
+def test_the_free_guest_report_is_extra_after_signing_up(site):
+    client, runner, db, _ = site
+    db.add_user("anon-1", is_guest=True)
+    report_id = finish(client, runner, upload(client, GUEST), GUEST)["report_id"]
+    assert client.get("/api/me/usage", headers=GUEST).json()["reason"] == "guest_used"
+    assert db.get_report(report_id).made_as_guest
+
+    # Signing up keeps the guest's ID and their report, and still gives the full 2 today and 10 this month
+    usage = client.get("/api/me/usage", headers=SIGNED_UP).json()
+    assert (usage["can_start"], usage["reports_left_today"], usage["reports_left_this_month"]) == (True, 2, 10)
+    assert [r["report_id"] for r in client.get("/api/me/reports", headers=SIGNED_UP).json()["reports"]] == [report_id]
+    finish(client, runner, upload(client, SIGNED_UP), SIGNED_UP)
+    assert client.get("/api/me/usage", headers=SIGNED_UP).json()["reports_left_today"] == 1
+    assert db.get_report(report_id).made_as_guest  # the guest report keeps its mark
 
 
 def test_usage_shows_whats_left(site):

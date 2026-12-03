@@ -88,8 +88,9 @@ def check_can_start(db: AccountsDatabase, caller: Caller, now: datetime) -> Deci
             return Decision(False, "network_guests", MESSAGES["network_guests"])
         return Decision(True)
 
-    today = db.count_reports(caller.user_id, day_start(now))
-    month = db.count_reports(caller.user_id, month_start(now))
+    # The free report made as a guest is extra: an account's 2 a day and 10 a month come on top of it
+    today = db.count_reports(caller.user_id, day_start(now), guest_reports=False)
+    month = db.count_reports(caller.user_id, month_start(now), guest_reports=False)
     left_today, left_month = USER_REPORTS_PER_DAY - today, USER_REPORTS_PER_MONTH - month
     if left_month <= 0:
         return Decision(False, "monthly", MESSAGES["monthly"], max(left_today, 0), 0)

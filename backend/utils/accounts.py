@@ -208,7 +208,8 @@ class Accounts:
         now = self.now()
         expires = now + timedelta(days=GUEST_REPORT_KEEP_DAYS) if caller.is_guest else None
         self.db.add_report(ReportRecord(id=report_id, owner_id=caller.user_id, dataset_name=dataset_name,
-                                        status="queued", created_at=now, expires_at=expires))
+                                        status="queued", created_at=now, expires_at=expires,
+                                        made_as_guest=caller.is_guest))
         record_start(self.db, caller, now)
 
     def report_finished(
