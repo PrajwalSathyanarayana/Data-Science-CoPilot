@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react'
 
 import { supabase as defaultClient } from '@/lib/supabase'
 
+import { authMessage } from './authErrors'
 import { AuthContext, type Auth, type Viewer } from './context'
 
 // Keeps the visitor's sign-in from Supabase and offers it to every page (see ./context for what pages get).
@@ -52,7 +53,12 @@ export function AuthProvider({
           captchaToken ? { options: { captchaToken } } : undefined,
         )
         if (error || !signedIn.session) {
-          throw new Error("We couldn't start a guest session. Please refresh the page and try again.")
+          // A failed bot check gets its own message; anything else stays general
+          throw new Error(
+            error?.code === 'captcha_failed'
+              ? authMessage(error)
+              : "We couldn't start a guest session. Please refresh the page and try again.",
+          )
         }
         return signedIn.session.access_token
       },

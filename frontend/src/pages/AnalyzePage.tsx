@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 
 import { startAnalysis, useUsage } from '@/api/analyze'
@@ -10,7 +10,7 @@ import { LimitNotice } from '@/features/analyze/LimitNotice'
 import { QuestionList } from '@/features/analyze/QuestionList'
 import { AUTO, TargetPicker } from '@/features/analyze/TargetPicker'
 import { settingsFrom } from '@/features/analyze/settings'
-import { BotCheck } from '@/features/auth/BotCheck'
+import { BotCheck, type BotCheckHandle } from '@/features/auth/BotCheck'
 import { useAuth } from '@/features/auth/context'
 import { clearPreview, loadPreview } from '@/features/upload/previewStore'
 import { usePageTitle } from '@/lib/pageTitle'
@@ -27,6 +27,7 @@ export function AnalyzePage() {
   const [submitting, setSubmitting] = useState(false)
   const [failure, setFailure] = useState<ApiError | null>(null)
   const [captcha, setCaptcha] = useState<string | null>(null) // the bot check, for becoming a guest
+  const botCheck = useRef<BotCheckHandle>(null)
   const auth = useAuth()
   const usage = useUsage()
   const site = useSiteStatus()
@@ -52,6 +53,10 @@ export function AnalyzePage() {
   }
 
   const unanswered = preview.questions.filter((q) => !answers[q.setting]).length
+  // Someone not signed in becomes a guest on Analyse, and Supabase wants the bot check's token for that. The
+  // token takes a few seconds to arrive, so the button waits for it instead of failing.
+  const needsBotCheck = auth.enabled && auth.viewer === 'none'
+  const checking = needsBotCheck && Boolean(import.meta.env.VITE_TURNSTILE_SITE_KEY) && !captcha
   // A limit known before anything is sent: the site is paused, or the signed-in person has used their reports
   const known =
     site.data?.paused && site.data.banner
@@ -71,6 +76,7 @@ export function AnalyzePage() {
       void queryClient.invalidateQueries({ queryKey: ['usage'] })
       navigate(`/reports/${started.report_id}`)
     } catch (error) {
+      botCheck.current?.reset() // a token works only once, so a retry needs a fresh one
       setFailure(
         error instanceof ApiError ? error : new ApiError(0, error instanceof Error ? error.message : String(error)),
       )
@@ -164,14 +170,14 @@ export function AnalyzePage() {
             <p className="m-0 max-w-[460px] text-sm text-muted">
               {unanswered > 0 ? `Answer the question${unanswered > 1 ? 's' : ''} above to continue.` : allowance}
             </p>
-            {auth.enabled && auth.viewer === 'none' && <BotCheck onToken={setCaptcha} />}
+            {needsBotCheck && <BotCheck ref={botCheck} onToken={setCaptcha} />}
             <button
               type="button"
               onClick={() => void analyse()}
-              disabled={submitting || unanswered > 0}
+              disabled={submitting || checking || unanswered > 0}
               className="inline-flex min-h-12 items-center rounded-[10px] bg-primary px-6.5 text-base font-semibold text-on-primary disabled:opacity-60"
             >
-              {submitting ? 'Starting...' : 'Analyse'}
+              {submitting ? 'Starting...' : checking ? 'Checking your browser...' : 'Analyse'}
             </button>
           </div>
         )}

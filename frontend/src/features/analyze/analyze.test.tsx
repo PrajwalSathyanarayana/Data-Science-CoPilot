@@ -12,6 +12,25 @@ import { server, WEATHER_PREVIEW } from '@/test/server'
 
 const REPORT_ID = 'a'.repeat(32)
 
+// A stand-in for Cloudflare's widget: a button that hands over the next token, and a record of resets
+const turnstile = vi.hoisted(() => ({ resets: 0, next: 1 }))
+vi.mock('@marsidev/react-turnstile', async () => {
+  const { forwardRef, useImperativeHandle } = await import('react')
+  return {
+    Turnstile: forwardRef<{ reset: () => void }, { onSuccess: (token: string) => void }>(function Turnstile(
+      { onSuccess },
+      ref,
+    ) {
+      useImperativeHandle(ref, () => ({ reset: () => void (turnstile.resets += 1) }))
+      return (
+        <button type="button" onClick={() => onSuccess(`token-${turnstile.next++}`)}>
+          Pass the bot check
+        </button>
+      )
+    }),
+  }
+})
+
 // A file whose dates and units are unclear: the real questions from the file check
 const ORDERS_PREVIEW: FilePreview = {
   ...WEATHER_PREVIEW,
@@ -134,6 +153,24 @@ describe('the setup page', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Analyse' }))
     await vi.waitFor(() => expect(sent.auth).toBe('Bearer guest-token'))
     expect(auth.getToken).toHaveBeenCalledWith({ becomeGuest: true })
+  })
+
+  it('waits for the bot check before starting a guest, and asks for a fresh token after a failed try', async () => {
+    vi.stubEnv('VITE_TURNSTILE_SITE_KEY', 'test-site-key')
+    turnstile.resets = 0
+    savePreview(WEATHER_PREVIEW)
+    server.use(http.post('*/api/analyze', () => HttpResponse.json({ detail: 'Busy' }, { status: 503 })))
+    const auth = guest()
+    renderAt('/analyze', auth)
+    expect(screen.getByRole('button', { name: 'Checking your browser...' })).toBeDisabled()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Pass the bot check' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Analyse' }))
+    await vi.waitFor(() => expect(turnstile.resets).toBe(1))
+    expect(auth.getToken).toHaveBeenCalledWith({ becomeGuest: true, captchaToken: 'token-1' })
+    // The spent token is dropped, so the button waits for a new one
+    expect(screen.getByRole('button', { name: 'Checking your browser...' })).toBeDisabled()
+    vi.unstubAllEnvs()
   })
 
   it('shows a limit with its next step instead of the button', async () => {
