@@ -1,6 +1,8 @@
 import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+
+import { authWith, fakeSupabase } from '@/test/fakeSupabase'
 
 import { THEME_KEY } from '@/lib/theme'
 import { renderAt } from '@/test/render'
@@ -53,6 +55,39 @@ describe('the top bar', () => {
   it('offers a way to skip straight to the content', () => {
     renderAt('/')
     expect(screen.getByRole('link', { name: 'Skip to content' })).toHaveAttribute('href', '#main')
+  })
+})
+
+describe('the Account menu', () => {
+  it('offers the settings and signing out of this browser only, then goes home', async () => {
+    const fake = fakeSupabase({ user: { id: 'u1', email: 'sam@example.com' } })
+    const { router } = renderAt('/legal', authWith(fake.client, 'account'))
+    const account = screen.getByRole('button', { name: 'Account' })
+    expect(account).toHaveAttribute('aria-expanded', 'false')
+    await userEvent.click(account)
+    expect(screen.getByRole('link', { name: 'Account settings' })).toHaveAttribute('href', '/account')
+    await userEvent.click(screen.getByRole('button', { name: 'Sign out' }))
+    expect(fake.auth.signOut).toHaveBeenCalledWith({ scope: 'local' })
+    await vi.waitFor(() => expect(router.state.location.pathname).toBe('/'))
+  })
+
+  it('closes on Escape and on a click elsewhere', async () => {
+    const fake = fakeSupabase({ user: { id: 'u1', email: 'sam@example.com' } })
+    renderAt('/legal', authWith(fake.client, 'account'))
+    const account = screen.getByRole('button', { name: 'Account' })
+    await userEvent.click(account)
+    await userEvent.keyboard('{Escape}')
+    expect(screen.queryByRole('button', { name: 'Sign out' })).not.toBeInTheDocument()
+    expect(account).toHaveFocus()
+    await userEvent.click(account)
+    await userEvent.click(screen.getByRole('heading', { level: 1 }))
+    expect(screen.queryByRole('button', { name: 'Sign out' })).not.toBeInTheDocument()
+  })
+
+  it("isn't offered to a guest, who gets Sign up instead", () => {
+    renderAt('/legal', authWith(fakeSupabase().client, 'guest'))
+    expect(screen.queryByRole('button', { name: 'Account' })).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Sign up' })).toBeInTheDocument()
   })
 })
 

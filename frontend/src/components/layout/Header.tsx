@@ -3,6 +3,7 @@ import { Link, NavLink } from 'react-router'
 
 import { useAuth } from '@/features/auth/context'
 
+import { AccountMenu } from './AccountMenu'
 import { Logo } from './Logo'
 import { ThemeToggle } from './ThemeToggle'
 
@@ -51,14 +52,7 @@ export function Header() {
               </Link>
             </>
           )}
-          {auth.viewer === 'account' && (
-            <Link
-              to="/account"
-              className="inline-flex min-h-11 items-center rounded-[10px] border border-line-strong px-4 text-[15px] font-medium text-text no-underline hover:bg-raised"
-            >
-              Account
-            </Link>
-          )}
+          {auth.viewer === 'account' && <AccountMenu />}
           {auth.viewer === 'none' && (
             <Link
               to="/signin"
