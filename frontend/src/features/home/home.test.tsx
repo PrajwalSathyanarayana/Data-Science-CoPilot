@@ -1,7 +1,7 @@
-import { screen, waitFor } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import { renderAt } from '@/test/render'
 import { server } from '@/test/server'
@@ -22,6 +22,22 @@ describe('the home page', () => {
     renderAt('/')
     const headings = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)
     expect(headings).toEqual(['See it on sample data', 'How it works', 'Why you can trust the numbers'])
+  })
+
+  it('scrolls to the samples when Sample reports is clicked from another page, and again on a second click', async () => {
+    const scrolled: string[] = []
+    // jsdom has no scrolling, so record which section the page asks to bring into view
+    Element.prototype.scrollIntoView = vi.fn(function (this: Element) {
+      if (this.id === 'samples') scrolled.push(this.id)
+    })
+    sessionStorage.setItem('strata-intro-seen', '1')
+    renderAt('/legal')
+    const header = within(screen.getByRole('navigation', { name: 'Main' }))
+    await userEvent.click(header.getByRole('link', { name: 'Sample reports' }))
+    await waitFor(() => expect(scrolled).toEqual(['samples']))
+    await userEvent.click(header.getByRole('link', { name: 'Sample reports' }))
+    await waitFor(() => expect(scrolled).toEqual(['samples', 'samples']))
+    delete (Element.prototype as Partial<Element>).scrollIntoView
   })
 })
 

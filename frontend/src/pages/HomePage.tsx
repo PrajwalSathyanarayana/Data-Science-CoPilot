@@ -1,4 +1,5 @@
-import { Link } from 'react-router'
+import { useEffect } from 'react'
+import { Link, useLocation } from 'react-router'
 
 import { UploadCard } from '@/features/upload/UploadCard'
 import { SAMPLES, STEPS, TRUST } from '@/features/home/content'
@@ -10,6 +11,17 @@ const sectionTitle = 'm-0 text-[30px] font-bold tracking-tight'
 // The home page: what Strata does, the upload area, four sample reports, how it works, and why the numbers can
 // be trusted.
 export function HomePage() {
+  // The router changes the address for links like "Sample reports" (/#samples) but doesn't scroll, so the page
+  // scrolls to the named section itself. The location key changes on every click, so a second click works too.
+  const { hash, key } = useLocation()
+  useEffect(() => {
+    if (!hash) return
+    const frame = requestAnimationFrame(() =>
+      document.getElementById(hash.slice(1))?.scrollIntoView?.({ behavior: 'smooth', block: 'start' }),
+    )
+    return () => cancelAnimationFrame(frame)
+  }, [hash, key])
+
   return (
     <>
       <Intro />
