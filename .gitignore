@@ -15,3 +15,6 @@ reports/*
 # Measurements from analyses (sizes, timings, tokens, cost): local only
 metrics/
 report_preview.pdf
+
+# Evaluation datasets: downloaded by eval/download.py (licences allow sharing, but the files stay out of git)
+eval/data/
