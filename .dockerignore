@@ -1,0 +1,16 @@
+# Never in the server image: secrets, local data, and the parts the server doesn't run
+.env
+.env.*
+**/.env
+**/.env.*
+.git
+.github
+.claude
+docs
+reports
+metrics
+frontend
+tests
+eval
+**/__pycache__
+**/*.pyc
