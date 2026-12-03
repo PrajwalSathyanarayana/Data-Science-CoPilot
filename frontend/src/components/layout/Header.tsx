@@ -40,7 +40,7 @@ export function Header() {
           <ThemeToggle />
           {auth.viewer === 'guest' && (
             <>
-              <span className="hidden rounded-full border border-line-strong px-2.5 py-1 text-[13px] text-muted sm:inline">
+              <span className="hidden min-h-11 items-center rounded-[10px] border border-line-strong px-4 text-[15px] font-medium text-muted sm:inline-flex">
                 Guest
               </span>
               <Link
