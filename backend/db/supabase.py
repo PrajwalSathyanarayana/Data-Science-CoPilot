@@ -154,9 +154,10 @@ class SupabaseDatabase:
         }, json={"owner_id": account_id, "moved_from": guest_id, "expires_at": None}, prefer="return=minimal,count=exact")
         return _count(response)
 
-    def count_reports(self, user_id: str, since: datetime) -> int:
+    def count_reports(self, user_id: str, since: datetime, guest_reports: bool = True) -> int:
+        only = {} if guest_reports else {"made_as_guest": "is.false"}
         return self._counted("reports", **_counts_for(user_id), created_at=f"gte.{_iso(since)}",
-                             refunded="is.false", is_example="is.false")
+                             refunded="is.false", is_example="is.false", **only)
 
     def count_refunds(self, user_id: str, since: datetime) -> int:
         return self._counted("reports", **_counts_for(user_id), created_at=f"gte.{_iso(since)}", refunded="is.true")

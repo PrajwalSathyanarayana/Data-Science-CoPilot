@@ -28,6 +28,8 @@ class ReportRecord(BaseModel):
     # The guest this report was moved from, when they signed in to an account they already had: the limits count
     # it for that guest, not for the account
     moved_from: Optional[str] = None
+    # Started by a guest: their one free report. It counts for the guest, but not against the account they become
+    made_as_guest: bool = False
     is_example: bool = False
     dataset_name: Optional[str] = Field(default=None, min_length=1, max_length=200)  # None once deleted
     status: ReportStatus

@@ -76,6 +76,12 @@ def test_counting_reports_uses_the_counted_header_not_the_rows():
     assert db.count_refunds("u1", SINCE) == 0
 
 
+def test_an_accounts_count_can_leave_out_reports_made_as_a_guest():
+    api = FakeDataApi((200, [], {"content-range": "*/2"}))
+    assert database(api).count_reports("u1", SINCE, guest_reports=False) == 2
+    assert api.params(0)["made_as_guest"] == "is.false"
+
+
 def test_moving_a_guests_reports_changes_only_their_live_ones():
     api = FakeDataApi((200, [], {"content-range": "*/1"}))
     assert database(api).move_guest_reports("g1", "u1", SINCE) == 1

@@ -155,10 +155,11 @@ class FakeDatabase:
                     update={"owner_id": account_id, "moved_from": guest_id, "expires_at": None})
             return len(moving)
 
-    def count_reports(self, user_id: str, since: datetime) -> int:
+    def count_reports(self, user_id: str, since: datetime, guest_reports: bool = True) -> int:
         with self._lock:
             return sum(1 for r in self._reports.values()
-                       if _counts_for(r) == user_id and r.created_at >= since and not r.refunded and not r.is_example)
+                       if _counts_for(r) == user_id and r.created_at >= since and not r.refunded and not r.is_example
+                       and (guest_reports or not r.made_as_guest))
 
     def count_refunds(self, user_id: str, since: datetime) -> int:
         with self._lock:

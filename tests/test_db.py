@@ -96,6 +96,14 @@ def test_refunded_and_example_reports_dont_count_against_limits(db):
     assert db.count_reports(PRIYA, since=day - timedelta(days=2)) == 2
 
 
+def test_a_report_made_as_a_guest_can_be_left_out_of_the_count(db):
+    day = NOW.replace(hour=0)
+    db.add_report(report(1, when=NOW, made_as_guest=True))  # the free one, from before signing up
+    db.add_report(report(2, when=NOW))
+    assert db.count_reports(PRIYA, since=day) == 2  # a guest's own check counts everything
+    assert db.count_reports(PRIYA, since=day, guest_reports=False) == 1  # an account's limits skip the free one
+
+
 
 def test_a_guests_live_reports_move_to_the_account_and_keep_counting_for_the_guest(db):
     guest = "anon-1"
