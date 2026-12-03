@@ -28,7 +28,7 @@ from typing import Any, Dict, Optional
 from fastapi.testclient import TestClient
 
 from backend.app import create_app
-from backend.config import EXAMPLES_DIR, REPORTS_DIR
+from backend.config import EXAMPLES_DIR, REPORTS_DIR, SAMPLE_DATA_DIR
 from backend.models.analysis_run import AnalysisRun
 from backend.tools.notebook_generator import generate_notebook
 from backend.utils.file_handler import load_file
@@ -38,7 +38,7 @@ from backend.utils.job_runner import JobRunner
 from backend.utils.metrics_log import MetricsLog
 from backend.utils.report_store import ReportStore
 
-SAMPLES_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "samples")
+SAMPLES_DIR = SAMPLE_DATA_DIR
 POLL_SECONDS = 0.5
 TIMEOUT_SECONDS = 600
 

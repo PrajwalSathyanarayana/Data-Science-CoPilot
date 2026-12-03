@@ -10,7 +10,7 @@ from fastapi.testclient import TestClient
 from backend.app import create_app
 from backend.db import FakeDatabase
 from backend.utils.accounts import Accounts, FakeAuthenticator
-from backend.utils.examples import EXAMPLES, example_file
+from backend.utils.examples import EXAMPLES, example_data, example_file
 from backend.utils.job_runner import JobRunner
 from backend.utils.notifier import RecordingNotifier
 from backend.utils.report_store import ReportStore
@@ -81,6 +81,22 @@ def test_only_the_pdf_and_notebook_can_be_downloaded(site, name):
     client, root = site
     make_sample(root)
     assert client.get(f"/api/examples/city-energy-daily/{name}").status_code == 404
+
+
+def test_the_made_up_data_downloads_under_its_own_name(site):
+    client, _ = site
+    response = client.get("/api/examples/hospital-readmissions/data")
+    assert response.status_code == 200
+    assert 'filename="hospital_readmissions.xlsx"' in response.headers["content-disposition"]
+    with open(os.path.join(ROOT, "samples", "hospital_readmissions.xlsx"), "rb") as handle:
+        assert response.content == handle.read()
+
+
+def test_data_only_for_known_samples(site, tmp_path):
+    client, _ = site
+    assert client.get("/api/examples/nope/data").status_code == 404
+    assert client.get("/api/examples/..%2Fsamples/data").status_code == 404
+    assert example_data("city-energy-daily", str(tmp_path)) is None  # a known sample whose file is missing
 
 
 def test_paths_never_leave_the_sample_folder(tmp_path):

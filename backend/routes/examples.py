@@ -2,14 +2,16 @@
 
 GET /api/examples/<slug>              the sample's report, in the same shape as a finished report's status, with
                                       download links that don't expire (404 unknown or not made yet)
+GET /api/examples/<slug>/data         the made-up data file the sample was made from, under its own name
 GET /api/examples/<slug>/<filename>   report.pdf or notebook.ipynb of that sample (404 anything else)
 """
+import os
 from typing import Any, Dict
 
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import FileResponse
 
-from ..utils.examples import example_file, load_example
+from ..utils.examples import example_data, example_file, load_example
 
 router = APIRouter()
 
@@ -22,6 +24,15 @@ def sample_report(slug: str, request: Request) -> Dict[str, Any]:
     if example is None:
         raise HTTPException(status_code=404, detail=NOT_FOUND)
     return example
+
+
+@router.get("/examples/{slug}/data")
+def sample_data(slug: str, request: Request) -> FileResponse:
+    # Declared before the route below, so "data" never reaches the report-file list
+    path = example_data(slug, request.app.state.sample_data_dir)
+    if path is None:
+        raise HTTPException(status_code=404, detail="File not found.")
+    return FileResponse(path=path, filename=os.path.basename(path), media_type="application/octet-stream")
 
 
 @router.get("/examples/{slug}/{filename}")

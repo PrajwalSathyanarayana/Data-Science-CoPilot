@@ -13,6 +13,7 @@ from .config import (
     EXAMPLES_DIR,
     FAKE_AI,
     MAX_FILE_SIZE,
+    SAMPLE_DATA_DIR,
     SUPABASE_AUTH_HOOK_SECRET,
     UPLOAD_FORM_ALLOWANCE_BYTES,
 )
@@ -37,6 +38,7 @@ def create_app(
     cleanup_every_seconds: Optional[float] = CLEANUP_EVERY_SECONDS,
     auth_hook_secret: str = SUPABASE_AUTH_HOOK_SECRET,
     examples_dir: str = EXAMPLES_DIR,
+    sample_data_dir: str = SAMPLE_DATA_DIR,
     fake_ai: bool = FAKE_AI,
 ) -> FastAPI:
     """Build the app. Tests pass their own store (a temporary folder) and runner (a fake Claude client).
@@ -46,7 +48,8 @@ def create_app(
     the local reports folder otherwise. With accounts on, a clean-up runs every `cleanup_every_seconds`
     (None turns it off, for tests that run it themselves). `auth_hook_secret` checks Supabase's signature on its
     "before user created" calls; a malformed secret stops the app at start rather than refusing every sign-up.
-    `examples_dir` holds the committed sample reports (tests pass a folder of their own). `fake_ai` (browser tests
+    `examples_dir` holds the committed sample reports and `sample_data_dir` their made-up data (tests pass
+    folders of their own). `fake_ai` (browser tests
     only) gives the job runner a stand-in for Claude that declines everything; it is refused in production.
     """
     if fake_ai and app_env.lower() == "production":
@@ -80,6 +83,7 @@ def create_app(
     app.state.max_upload_bytes = max_upload_bytes
     app.state.accounts = accounts
     app.state.examples_dir = examples_dir
+    app.state.sample_data_dir = sample_data_dir
     app.state.auth_hook_key = auth_hook.hook_key(auth_hook_secret) if auth_hook_secret else None
 
     app.add_middleware(

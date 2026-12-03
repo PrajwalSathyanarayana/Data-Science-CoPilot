@@ -247,6 +247,8 @@ MORE_CHARTS_NOTE = ("Charts of the columns and pairs that no insight above uses.
                     "nothing in them stood out enough for an insight.")
 # The four sample reports on made-up data, made once by scripts/make_examples.py and committed
 EXAMPLES_DIR = os.path.join(os.path.dirname(os.path.dirname(__file__)), "examples")
+# The made-up data behind them, which visitors can download to try the upload themselves
+SAMPLE_DATA_DIR = os.path.join(os.path.dirname(os.path.dirname(__file__)), "samples")
 # One line per analysis with sizes, timings, tokens and cost - never any data from the upload or its file name
 METRICS_LOG_PATH = os.getenv("METRICS_LOG_PATH", default=os.path.join(os.path.dirname(os.path.dirname(__file__)), "metrics", "runs.jsonl"))
 ALLOWED_ORIGINS = os.getenv("ALLOWED_ORIGINS", default = "http://localhost:8501").split(',')

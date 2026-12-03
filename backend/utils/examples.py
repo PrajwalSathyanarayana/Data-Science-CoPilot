@@ -10,7 +10,7 @@ import os
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional
 
-from ..config import EXAMPLES_DIR
+from ..config import EXAMPLES_DIR, SAMPLE_DATA_DIR
 
 # The files a sample can be downloaded as, and the ones it is made of
 EXAMPLE_DOWNLOADS = ["report.pdf", "notebook.ipynb"]
@@ -61,6 +61,15 @@ def load_example(slug: str, root: Optional[str] = None) -> Optional[Dict[str, An
         "created_at": meta["created_at"], "finished_at": meta.get("finished_at"), "error": None, "expires_at": None,
         "result": result, "downloads": downloads,
     }
+
+
+def example_data(slug: str, root: Optional[str] = None) -> Optional[str]:
+    """The path of a sample's made-up data file, or None. The name comes from our own list, never the address."""
+    example = BY_SLUG.get(slug)
+    if example is None:
+        return None
+    path = os.path.join(root or SAMPLE_DATA_DIR, example.file)
+    return path if os.path.isfile(path) else None
 
 
 def example_file(slug: str, filename: str, root: Optional[str] = None) -> Optional[str]:
