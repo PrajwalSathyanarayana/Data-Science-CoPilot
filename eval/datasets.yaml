@@ -1,0 +1,403 @@
+# The benchmark: 25 real datasets, each licensed CC BY 4.0 or CC0 on its own page (checked 2026-12-03).
+# The data files are never committed: `python -m eval.download` fetches them into eval/data/ and checks each
+# download against its sha256 below. eval/data/ holds only the finished files: zips are read in memory, never kept.
+#
+# Fields:
+#   source       where it comes from: uci (with its id), url, or manual
+#   page         the dataset's own page, where its licence is stated
+#   file         the file used, inside the download (">" steps into a zip inside the zip)
+#   save_as      the name it is saved under; every saved file is .csv, .xlsx or .xls, the types Strata takes
+#   header       column names added as a first line, for originals that ship without one (taken from the
+#                dataset's own .names documentation); every value is kept exactly as published
+#   header_from  read those names from the documentation file instead (Communities and Crime has 128)
+#   target       the column a person would predict; null when the file has no single obvious one
+#   problem      the problem type that target means: classification | regression | clustering
+#   comparison   true for the 12 datasets also compared against Claude with code execution
+#   expect       analysed (default) | refused_too_large (the file is over the 50 MB upload limit)
+#   quirks       what the dataset tests, in plain words
+
+datasets:
+
+  # --- Classification ---
+
+  - slug: titanic
+    name: Titanic
+    source: manual
+    page: https://www.kaggle.com/datasets/yasserh/titanic-dataset
+    licence: CC0-1.0
+    file_sha256: 7d118fef8b6ccf7f81111877bc388536f7b1e498a655e3d649d19aaa010e9f6f
+    manual: Download Titanic-Dataset.csv from the page above and save it as eval/data/Titanic-Dataset.csv
+    file: Titanic-Dataset.csv
+    target: Survived
+    problem: classification
+    comparison: true
+    quirks: [gaps in Age and Cabin, mixed text and number columns]
+
+  - slug: adult
+    name: Adult Income
+    source: uci
+    uci_id: 2
+    page: https://archive.ics.uci.edu/dataset/2/adult
+    licence: CC-BY-4.0
+    file_sha256: d57ce8b6a8e774c5e3a0f4b45c797c2b61a32400fa5961032db6ddfe8845dfe6
+    sha256: 7537312dd56c2b98035880805ce99e68183a30ee468aa5329d6df0fbb3cc21bb
+    file: adult.data
+    save_as: adult.csv
+    header: [age, workclass, fnlwgt, education, education-num, marital-status, occupation, relationship, race, sex,
+             capital-gain, capital-loss, hours-per-week, native-country, income]
+    target: income
+    problem: classification
+    comparison: true
+    quirks: ["about 32,600 rows", many categories, "? for missing", values start with a space]
+
+  - slug: bank-marketing
+    name: Bank Marketing
+    source: uci
+    uci_id: 222
+    page: https://archive.ics.uci.edu/dataset/222/bank+marketing
+    licence: CC-BY-4.0
+    file_sha256: d1513ec63b385506f7cfce9f2c5caa9fe99e7ba4e8c3fa264b3aaf0f849ed32d
+    sha256: e0bf5f5de5b846e2f18e9d90606637267d46dfa260e0f17bb12e605db5efbeb4
+    file: bank.zip>bank-full.csv
+    target: y
+    problem: classification
+    comparison: true
+    quirks: [semicolon-separated, 'rare "yes" outcome', '"unknown" used for missing']
+
+  - slug: iranian-churn
+    name: Iranian Churn
+    source: uci
+    uci_id: 563
+    page: https://archive.ics.uci.edu/dataset/563/iranian+churn+dataset
+    licence: CC-BY-4.0
+    file_sha256: 90d5fb6bd1630cd4de4b4d28fcf8b4cb92a8f6ab7484605b0799d47386f7dbe1
+    sha256: 696c3a1812267980751f30d19193a1b430ac4ad76172bb089e664c96813ead66
+    file: Customer Churn.csv
+    target: Churn
+    problem: classification
+    comparison: true
+    quirks: [column names with double spaces, binary target]
+
+  - slug: online-shoppers
+    name: Online Shoppers Purchasing Intention
+    source: uci
+    uci_id: 468
+    page: https://archive.ics.uci.edu/dataset/468/online+shoppers+purchasing+intention+dataset
+    licence: CC-BY-4.0
+    file_sha256: b3055ee355f59134d851d32641183cb4a8b45def7124d2f50442a042f358e0d9
+    sha256: 2972e6184d3ad7beaaa831d9fc2b059dc3ee29df69d1ec593c466a5cd8485d14
+    file: online_shoppers_intention.csv
+    target: Revenue
+    problem: classification
+    comparison: false
+    quirks: [rare outcome, TRUE/FALSE columns]
+
+  - slug: heart-disease
+    name: Heart Disease (Cleveland)
+    source: uci
+    uci_id: 45
+    page: https://archive.ics.uci.edu/dataset/45/heart+disease
+    licence: CC-BY-4.0
+    file_sha256: a5195b7562ca4f48bda400649bfee2a7d7ed70ff72fb5cc0c486c68fd68f7f62
+    sha256: b17cd273da9ce1caa4710fce80227ea454d4dbf9fcbc8e6a9121672751563adc
+    file: processed.cleveland.data
+    save_as: heart-disease.csv
+    header: [age, sex, cp, trestbps, chol, fbs, restecg, thalach, exang, oldpeak, slope, ca, thal, num]
+    target: num
+    problem: classification
+    comparison: false
+    quirks: [303 rows, "? for missing", disease level 0-4 written as a number]
+
+  - slug: diabetes-130
+    name: Diabetes 130-US Hospitals
+    source: uci
+    uci_id: 296
+    page: https://archive.ics.uci.edu/dataset/296/diabetes+130-us+hospitals+for+years+1999-2008
+    licence: CC-BY-4.0
+    file_sha256: 0689e7ec031237dc63031b938805c48377748761a3b26acab621567afa24df97
+    sha256: f82ac129da2ddd2299391ff6fbae3a6a58b3edcf59ac9d7bd480c00fe453112a
+    file: diabetic_data.csv
+    target: readmitted
+    problem: classification
+    comparison: false
+    quirks: ["about 101,800 rows and 50 columns", "? for missing", ID columns, three outcome classes]
+
+  - slug: breast-cancer
+    name: Breast Cancer Wisconsin (Diagnostic)
+    source: uci
+    uci_id: 17
+    page: https://archive.ics.uci.edu/dataset/17/breast+cancer+wisconsin+diagnostic
+    licence: CC-BY-4.0
+    file_sha256: 1beebcb6fe65e01dc93a1aafd43bee201723dc5bbd2479e5f7ed8c634e788202
+    sha256: bc154869ef13f753f9e2b5a17e248cfe1ba4b6721db7c4da9f4880e40b05d3af
+    file: wdbc.data
+    save_as: breast-cancer.csv
+    header: [id, diagnosis,
+             radius_mean, texture_mean, perimeter_mean, area_mean, smoothness_mean, compactness_mean,
+             concavity_mean, concave_points_mean, symmetry_mean, fractal_dimension_mean,
+             radius_se, texture_se, perimeter_se, area_se, smoothness_se, compactness_se,
+             concavity_se, concave_points_se, symmetry_se, fractal_dimension_se,
+             radius_worst, texture_worst, perimeter_worst, area_worst, smoothness_worst, compactness_worst,
+             concavity_worst, concave_points_worst, symmetry_worst, fractal_dimension_worst]
+    target: diagnosis
+    problem: classification
+    comparison: false
+    quirks: [30 closely related measurements, an ID column]
+
+  - slug: iris
+    name: Iris
+    source: uci
+    uci_id: 53
+    page: https://archive.ics.uci.edu/dataset/53/iris
+    licence: CC-BY-4.0
+    file_sha256: 92cae857cae978e0c25156265facc2300806cf37eb8700be094228b374f5188c
+    sha256: d11fe30213d36434a0879aab7cb00ce3c812eb7ba2495874438abff7b7b762e9
+    file: iris.data
+    save_as: iris.csv
+    header: [sepal_length, sepal_width, petal_length, petal_width, class]
+    target: class
+    problem: classification
+    comparison: false
+    quirks: [150 rows, clean: a sanity check]
+
+  - slug: penguins
+    name: Palmer Penguins
+    source: url
+    url: https://raw.githubusercontent.com/allisonhorst/palmerpenguins/main/inst/extdata/penguins.csv
+    page: https://cran.r-project.org/web/packages/palmerpenguins/index.html
+    licence: CC0-1.0
+    file_sha256: f204db2c753b0937caac3cb35258562c14f073e4bbc76be24b4c51ce22767a93
+    sha256: f204db2c753b0937caac3cb35258562c14f073e4bbc76be24b4c51ce22767a93
+    file: penguins.csv
+    target: species
+    problem: classification
+    comparison: false
+    quirks: [344 rows, NA gaps]
+
+  - slug: sms-spam
+    name: SMS Spam Collection
+    source: uci
+    uci_id: 228
+    page: https://archive.ics.uci.edu/dataset/228/sms+spam+collection
+    licence: CC-BY-4.0
+    file_sha256: 344d36c9826c8bf4cc9d8d7f94a63da0178548c5a8902e62ac66bf1916cd0516
+    sha256: 1587ea43e58e82b14ff1f5425c88e17f8496bfcdb67a583dbff9eefaf9963ce3
+    file: SMSSpamCollection
+    save_as: sms-spam.csv
+    header: [label, message]
+    separator: "\t"
+    target: label
+    problem: classification
+    comparison: false
+    quirks: [mostly free text, tab-separated (saved as .csv: Strata takes csv, xlsx and xls)]
+
+  # --- Regression ---
+
+  - slug: wine-quality
+    name: Wine Quality (red)
+    source: uci
+    uci_id: 186
+    page: https://archive.ics.uci.edu/dataset/186/wine+quality
+    licence: CC-BY-4.0
+    file_sha256: 4a402cf041b025d4566d954c3b9ba8635a3a8a01e039005d97d6a710278cf05e
+    sha256: 3ed56667f4b828242bd732d7d1dd7f2861e54432239d7fa63877014cbb0304d4
+    file: winequality-red.csv
+    target: quality
+    problem: regression
+    comparison: true
+    quirks: [semicolon-separated, a 0-10 score target with few distinct values]
+
+  - slug: real-estate
+    name: Real Estate Valuation
+    source: uci
+    uci_id: 477
+    page: https://archive.ics.uci.edu/dataset/477/real+estate+valuation+data+set
+    licence: CC-BY-4.0
+    file_sha256: 597d72fcc6c0539e6035a033ddb387db48fff3fb1f3c98fee31fe081c64a9059
+    sha256: aa437bdac3ca23200258a0a58d251c0af90651aeaf7c7a07aaa714f0f9f25e2c
+    file: Real estate valuation data set.xlsx
+    target: Y house price of unit area
+    problem: regression
+    comparison: true
+    quirks: [Excel file, dates written as decimal years, long column names]
+
+  - slug: communities-crime
+    name: Communities and Crime
+    source: uci
+    uci_id: 183
+    page: https://archive.ics.uci.edu/dataset/183/communities+and+crime
+    licence: CC-BY-4.0
+    file_sha256: 15f582e2e723371ebd7ecad6b025522fd38dbdbd3fe72e3f380cd78368569958
+    sha256: f0dcda420cdecc4dcf58939f6e6e637969d14ac8f95da1abde495088714c5038
+    file: communities.data
+    save_as: communities-crime.csv
+    header_from: communities.names
+    target: ViolentCrimesPerPop
+    problem: regression
+    comparison: true
+    quirks: [wide - 128 columns, "? for missing", mostly-empty police columns]
+
+  - slug: bike-sharing
+    name: Bike Sharing (hourly)
+    source: uci
+    uci_id: 275
+    page: https://archive.ics.uci.edu/dataset/275/bike+sharing+dataset
+    licence: CC-BY-4.0
+    file_sha256: e03de4ee4ef4dc376ac6e04bf829673c6269e8eba5c60fa121640fa2f829504f
+    sha256: b70182d0d0508e9abbb79306ce5c0cec34869000f8220175ac83d11dbe845401
+    file: hour.csv
+    target: cnt
+    problem: regression
+    comparison: true
+    quirks: [dates, casual + registered add up to cnt exactly (a leak)]
+
+  - slug: student-performance
+    name: Student Performance (Portuguese class)
+    source: uci
+    uci_id: 320
+    page: https://archive.ics.uci.edu/dataset/320/student+performance
+    licence: CC-BY-4.0
+    file_sha256: a7594a11d7771c0efe1a740824e0e833da9c4cad07c39a9766a874575563fb3f
+    sha256: 82ae9d66437b9808df42e8c89d2bb179c46e9cfbcf06f38abc1d20b3b747e177
+    file: student.zip>student-por.csv
+    target: G3
+    problem: regression
+    comparison: true
+    quirks: [semicolon-separated, G1 and G2 grades closely predict G3]
+
+  - slug: absenteeism
+    name: Absenteeism at Work
+    source: uci
+    uci_id: 445
+    page: https://archive.ics.uci.edu/dataset/445/absenteeism+at+work
+    licence: CC-BY-4.0
+    file_sha256: 41930631aa5b14f91fde29ae595cefad2beac464ddf837bf8150487e40038320
+    sha256: 89ecdfed5f107bb97015c335b1d812d7ecbe86e601a23b56516967d8657e53c4
+    file: Absenteeism_at_work.csv
+    target: Absenteeism time in hours
+    problem: regression
+    comparison: false
+    quirks: [semicolon-separated, codes written as numbers, skewed target]
+
+  - slug: forest-fires
+    name: Forest Fires
+    source: uci
+    uci_id: 162
+    page: https://archive.ics.uci.edu/dataset/162/forest+fires
+    licence: CC-BY-4.0
+    file_sha256: 0d6586a1fa52f55bef48578aef14eb97273f1e9330e1a53423df497a77065253
+    sha256: abd40d6142b5e30fea73ff7292f91dcdd8b64bf3b3f36e20f96c37f5d14f06fb
+    file: forestfires.csv
+    target: area
+    problem: regression
+    comparison: false
+    quirks: [very skewed target - mostly 0, month and day as text]
+
+  - slug: energy-efficiency
+    name: Energy Efficiency
+    source: uci
+    uci_id: 242
+    page: https://archive.ics.uci.edu/dataset/242/energy+efficiency
+    licence: CC-BY-4.0
+    file_sha256: 0089fcffc1415e41e2ff63730cca5280efe54fc43d722dfde1b0aaa808e35dc4
+    sha256: 499441eee27929a4b00417f58fd8c63c9cc14b8a71520cd0dd27fcb626738351
+    file: ENB2012_data.xlsx
+    target: Y1
+    problem: regression
+    comparison: false
+    quirks: [Excel file, short coded column names (X1-X8), Y2 closely tracks Y1]
+
+  - slug: beijing-pm25
+    name: Beijing PM2.5
+    source: uci
+    uci_id: 381
+    page: https://archive.ics.uci.edu/dataset/381/beijing+pm2+5+data
+    licence: CC-BY-4.0
+    file_sha256: 4127f868775e31b3956522adc0ec75af8937dde6a3896e8beed3a376c6d27f1c
+    sha256: 40cdd29c24918e855133dce280ff59779bb0b5852898e05bafcf422a4cc0a175
+    file: PRSA_data_2010.1.1-2014.12.31.csv
+    target: pm2.5
+    problem: regression
+    comparison: false
+    quirks: [date split over year/month/day/hour columns, NA gaps in the target]
+
+  - slug: automobile
+    name: Automobile
+    source: uci
+    uci_id: 10
+    page: https://archive.ics.uci.edu/dataset/10/automobile
+    licence: CC-BY-4.0
+    file_sha256: e77bf1e6284a1ef6e411332cbd811fa304609c8667f6d4ce8dedc6f792f9a15c
+    sha256: 0360d2379d2d505540f0c43bfe0ada96244ad2662faf9dada1629824948294ec
+    file: automobile/imports-85.data
+    save_as: automobile.csv
+    header: [symboling, normalized-losses, make, fuel-type, aspiration, num-of-doors, body-style, drive-wheels,
+             engine-location, wheel-base, length, width, height, curb-weight, engine-type, num-of-cylinders,
+             engine-size, fuel-system, bore, stroke, compression-ratio, horsepower, peak-rpm, city-mpg,
+             highway-mpg, price]
+    target: price
+    problem: regression
+    comparison: false
+    quirks: [205 rows, "? for missing", "numbers stored with ? among them"]
+
+  # --- No single target: Strata suggests one, or groups ---
+
+  - slug: air-quality
+    name: Air Quality
+    source: uci
+    uci_id: 360
+    page: https://archive.ics.uci.edu/dataset/360/air+quality
+    licence: CC-BY-4.0
+    file_sha256: 13277ae5d8581e80b7be09d47c7d3d06fe9b8e957078f2cf6e859f955e62f996
+    sha256: d4a64013fb385288a8a48d9d193ca7079b2e1bbddf6f8d458feb8c08ab2b8a2a
+    file: AirQualityUCI.csv
+    target: null
+    problem: null
+    comparison: true
+    quirks: [semicolon-separated, comma decimals, -200 means missing, dates and times, empty trailing columns]
+
+  - slug: online-retail
+    name: Online Retail
+    source: uci
+    uci_id: 352
+    page: https://archive.ics.uci.edu/dataset/352/online+retail
+    licence: CC-BY-4.0
+    file_sha256: 43465a06f2ccf7c8b5bd2892bc7defb52f97487934fe93b16ae4c3936424676d
+    sha256: f5385cbb54bbebf7196389109c6b0621faab0c304e3702548165e71c84aede8b
+    file: Online Retail.xlsx
+    target: null
+    problem: null
+    comparison: true
+    quirks: ["large Excel file (about 541,900 rows)", returns as negative quantities, missing customer IDs]
+
+  - slug: wholesale-customers
+    name: Wholesale Customers
+    source: uci
+    uci_id: 292
+    page: https://archive.ics.uci.edu/dataset/292/wholesale+customers
+    licence: CC-BY-4.0
+    file_sha256: c3d018c643565b85cee733c4a2ac76dd76e080e857cb23f0ccfcc2e15a6c17ef
+    sha256: 647e6a61683ed23f48c7b04e1e2be78835eca8758b32267603fc42a1479dbfb8
+    file: Wholesale customers data.csv
+    target: null
+    problem: clustering
+    comparison: true
+    quirks: [440 rows, spending columns with long right tails, Channel and Region as codes]
+
+  # --- Size check ---
+
+  - slug: household-power
+    name: Individual Household Electric Power Consumption
+    source: uci
+    uci_id: 235
+    page: https://archive.ics.uci.edu/dataset/235/individual+household+electric+power+consumption
+    licence: CC-BY-4.0
+    file_sha256: 4259c9d7ece5dbee9ab8d53682baac68d791c864f0f64a52b4043cb3b90894b7
+    sha256: 9f84b46ade8a2d8e1286ec4b2b6c2987a45a755c59f263be3b3b3d10dfbda3ff
+    file: household_power_consumption.txt
+    save_as: household_power_consumption.csv
+    target: null
+    problem: null
+    comparison: false
+    expect: refused_too_large
+    quirks: ["about 127 MB, over the 50 MB limit, so the right result is a clear refusal"]
