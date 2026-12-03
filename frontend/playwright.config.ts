@@ -18,7 +18,7 @@ export default defineConfig({
   timeout: 120_000, // one test waits for a whole analysis
   expect: { timeout: 15_000 },
   fullyParallel: false,
-  workers: 1, // the server runs two analyses at once; one test at a time keeps timings steady
+  workers: 1, // the server runs one analysis at a time; one test at a time keeps timings steady
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? [['github'], ['list']] : 'list',
   use: {

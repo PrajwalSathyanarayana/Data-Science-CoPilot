@@ -218,7 +218,7 @@ TARGET_FAR_VALUE_IQR = 3.0 # values beyond Q3 + this x IQR (or below Q1 - it) ar
 ALLOWED_FILE_TYPE = ['csv', 'xlsx', 'xls']
 
 # POST /api/analyze and the background jobs
-ANALYSIS_WORKERS = 2 # analyses run at the same time; more would need more memory and spend the API budget faster
+ANALYSIS_WORKERS = 1 # analyses run at the same time: one used ~850 MB at its peak on the live server, so two could pass 1 GB
 ANALYSIS_QUEUE_MAX = 10 # most analyses waiting or running; past this, new uploads are asked to try again shortly
 UPLOAD_CHUNK_BYTES = 1024 * 1024 # uploads are read 1 MB at a time, stopping as soon as they pass MAX_FILE_SIZE
 UPLOAD_FORM_ALLOWANCE_BYTES = 64 * 1024 # room for the config field and form headers on top of the file itself
