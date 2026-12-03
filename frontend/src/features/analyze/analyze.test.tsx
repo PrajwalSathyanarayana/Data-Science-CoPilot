@@ -237,11 +237,11 @@ describe('the setup page', () => {
 
 describe('the top bar and sign-in state', () => {
   it.each([
-    ['none', 'Sign in'],
-    ['guest', 'Sign up'],
-    ['account', 'Account'],
-  ] as const)('%s sees %s', (viewer, link) => {
+    ['none', 'link', 'Sign in'],
+    ['guest', 'link', 'Sign up'],
+    ['account', 'button', 'Account'], // opens the menu with the settings and Sign out
+  ] as const)('%s sees %s %s', (viewer, role, name) => {
     renderAt('/', { ...OPEN_MODE, enabled: true, viewer })
-    expect(screen.getByRole('link', { name: link })).toBeInTheDocument()
+    expect(screen.getByRole(role, { name })).toBeInTheDocument()
   })
 })
