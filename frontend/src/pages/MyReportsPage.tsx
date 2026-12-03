@@ -10,6 +10,7 @@ import { useAuth } from '@/features/auth/context'
 import { ChatTeaser } from '@/features/report/ChatTeaser'
 import { ABOUT_ALL } from '@/features/report/chatWords'
 import { elapsedText, timeLeft } from '@/features/report/time'
+import { usePageTitle } from '@/lib/pageTitle'
 
 // /reports: everything the person has run, newest first, each opening its report. A finished report can be
 // deleted (its files go for good; it still counts towards the day's and month's reports).
@@ -17,8 +18,8 @@ import { elapsedText, timeLeft } from '@/features/report/time'
 const STATUS = {
   done: { label: 'Done', className: 'bg-good-bg text-good' },
   failed: { label: "Didn't finish", className: 'bg-bad-bg text-bad' },
-  running: { label: 'Running', className: 'bg-raised text-band-3' },
-  queued: { label: 'Waiting', className: 'bg-raised text-band-3' },
+  running: { label: 'Running', className: 'bg-raised text-band-3-ink' },
+  queued: { label: 'Waiting', className: 'bg-raised text-band-3-ink' },
 } as const
 
 function started(iso: string): string {
@@ -81,6 +82,7 @@ export function MyReportsPage() {
   const [deleting, setDeleting] = useState(false)
   const [toast, say] = useToast()
   const guest = auth.viewer === 'guest'
+  usePageTitle('My reports - Strata')
 
   async function remove(report: ReportSummary) {
     setDeleting(true)

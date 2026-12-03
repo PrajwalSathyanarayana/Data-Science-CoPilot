@@ -66,4 +66,16 @@ describe('addresses', () => {
     renderAt(path)
     expect(screen.getByRole('heading', { level: 1, name: heading })).toBeInTheDocument()
   })
+
+  it.each([
+    ['/reports', 'My reports - Strata'],
+    ['/account', 'Account - Strata'],
+    ['/signin', 'Sign in - Strata'],
+    ['/signin?mode=signup', 'Create account - Strata'],
+    ['/analyze', 'Set up an analysis - Strata'],
+    ['/no-such-page', 'Page not found - Strata'],
+  ])('%s names the browser tab', (path, title) => {
+    renderAt(path)
+    expect(document.title).toBe(title)
+  })
 })

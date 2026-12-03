@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router'
 
 import { LEGAL_DOCS } from '@/features/legal/documents'
 import { LegalBlock } from '@/features/legal/LegalBlocks'
+import { usePageTitle } from '@/lib/pageTitle'
 
 // /legal: the Privacy Policy and the Terms of Service, one tab each. The address says which tab and section is
 // open (#privacy, #terms, #terms-4), so the footer, the sign-up box and a shared link all land in the right place.
@@ -26,13 +27,7 @@ export function LegalPage() {
     target?.scrollIntoView?.({ block: 'start' })
   }, [hash])
 
-  useEffect(() => {
-    const before = document.title
-    document.title = `${tab === 'terms' ? 'Terms of Service' : 'Privacy Policy'} - Strata`
-    return () => {
-      document.title = before
-    }
-  }, [tab])
+  usePageTitle(`${tab === 'terms' ? 'Terms of Service' : 'Privacy Policy'} - Strata`)
 
   return (
     <div className="mx-auto flex w-full max-w-[820px] flex-col gap-[26px] px-6 pt-12 pb-24">
@@ -55,7 +50,7 @@ export function LegalPage() {
         ))}
       </div>
 
-      <article id="legal-panel" role="tabpanel" aria-labelledby={`tab-${tab}`} className="flex flex-col gap-[26px]">
+      <div id="legal-panel" role="tabpanel" aria-labelledby={`tab-${tab}`} className="flex flex-col gap-[26px]">
         <div className="flex flex-col gap-2">
           <h1 className="m-0 text-[32px] font-bold">{doc.title}</h1>
           <p className="m-0 text-sm text-faint">
@@ -95,7 +90,7 @@ export function LegalPage() {
             ))}
           </section>
         ))}
-      </article>
+      </div>
     </div>
   )
 }

@@ -10,6 +10,7 @@ import { createProfile, fetchProfile, profileHints, signUpNotes } from '@/featur
 import { SignInForm } from '@/features/auth/SignInForm'
 import { SignUpForm } from '@/features/auth/SignUpForm'
 import { CodeStep, EmailSentStep, FinishSetup, NewPassword } from '@/features/auth/steps'
+import { usePageTitle } from '@/lib/pageTitle'
 import { USERNAME_RULE } from '@/lib/passwordRules'
 
 // /signin: sign in or create an account (?mode=signup opens that tab). People come back here from email links
@@ -39,6 +40,7 @@ export function SignInPage() {
   const [step, setStep] = useState<Step>({ kind: 'checking' })
   const next = safeNext(params.get('next'))
   const resetting = params.has('reset')
+  usePageTitle(tab === 'signup' ? 'Create account - Strata' : 'Sign in - Strata')
   const returnTo = useCallback((path: string) => new URL(path, window.location.origin).toString(), [])
 
   // What someone already signed in still needs, or on to where they were going

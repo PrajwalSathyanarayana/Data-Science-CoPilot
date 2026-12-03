@@ -1,10 +1,10 @@
-import { useEffect } from 'react'
 import { Link, useParams } from 'react-router'
 
 import { ApiError } from '@/api/client'
 import { useSampleReport } from '@/api/examples'
 import { SAMPLES } from '@/features/home/content'
 import { ReportView } from '@/features/report/ReportView'
+import { usePageTitle } from '@/lib/pageTitle'
 import { NotFoundPage } from '@/pages/NotFoundPage'
 
 // /samples/<slug>: one of the four sample reports on made-up data, opened from the home page. It is the normal
@@ -50,14 +50,7 @@ export function SampleReportPage() {
   const sample = useSampleReport(slug)
   const data = sample.data
 
-  useEffect(() => {
-    if (!data?.dataset_name) return
-    const before = document.title
-    document.title = `Sample report: ${data.dataset_name} - Strata`
-    return () => {
-      document.title = before
-    }
-  }, [data?.dataset_name])
+  usePageTitle(data?.dataset_name ? `Sample report: ${data.dataset_name} - Strata` : null)
 
   if (!known) return <NotFoundPage />
 

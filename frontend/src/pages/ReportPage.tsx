@@ -7,6 +7,7 @@ import { fetchStatus, useReportStatus } from '@/api/report'
 import { useAuth } from '@/features/auth/context'
 import { Failed, Progress } from '@/features/report/Progress'
 import { ReportView } from '@/features/report/ReportView'
+import { usePageTitle } from '@/lib/pageTitle'
 
 // /reports/<id>: the progress while the analysis runs, then the report itself on the same address, so a link
 // saved at any moment keeps working.
@@ -50,15 +51,17 @@ export function ReportPage() {
     }
   }, [finished, queryClient])
 
-  useEffect(() => {
-    const name = data?.dataset_name
-    if (!name) return
-    const before = document.title
-    document.title = data.status === 'done' ? `Report: ${name} - Strata` : `Analysing ${name} - Strata`
-    return () => {
-      document.title = before
-    }
-  }, [data?.dataset_name, data?.status])
+  const name = data?.dataset_name
+  const missing = status.error instanceof ApiError && status.error.status === 404
+  usePageTitle(
+    missing
+      ? 'Report not found - Strata'
+      : name
+        ? data.status === 'done'
+          ? `Report: ${name} - Strata`
+          : `Analysing ${name} - Strata`
+        : null,
+  )
 
   let body: React.ReactNode
   if (!auth.ready || status.isPending) {

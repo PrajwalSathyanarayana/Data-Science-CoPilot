@@ -13,6 +13,7 @@ import { settingsFrom } from '@/features/analyze/settings'
 import { BotCheck } from '@/features/auth/BotCheck'
 import { useAuth } from '@/features/auth/context'
 import { clearPreview, loadPreview } from '@/features/upload/previewStore'
+import { usePageTitle } from '@/lib/pageTitle'
 
 const PREVIEW_GONE_STATUS = 404
 
@@ -31,6 +32,7 @@ export function AnalyzePage() {
   const site = useSiteStatus()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
+  usePageTitle(preview ? `Set up ${preview.dataset_name} - Strata` : 'Set up an analysis - Strata')
 
   if (!preview) {
     return (

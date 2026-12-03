@@ -1,9 +1,11 @@
 import { Link } from 'react-router'
 
 import mark from '@/assets/brand/strata-mark.svg'
+import { usePageTitle } from '@/lib/pageTitle'
 
 // Unknown addresses, and reports that don't exist, aren't yours, expired or were deleted.
 export function NotFoundPage() {
+  usePageTitle('Page not found - Strata')
   return (
     <section className="mx-auto flex max-w-[620px] flex-col items-center gap-4.5 px-6 py-24 text-center">
       <img src={mark} alt="" width={90} height={80} className="opacity-50" />

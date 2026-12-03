@@ -11,6 +11,7 @@ import { TwoStepCard } from '@/features/account/TwoStepCard'
 import { UsageCard } from '@/features/account/UsageCard'
 import { useAuth } from '@/features/auth/context'
 import { fetchProfile, type Profile } from '@/features/auth/profiles'
+import { usePageTitle } from '@/lib/pageTitle'
 
 // /account: reports left, profile, sign-in and security, two-step sign-in, download your data, delete the account.
 // Only for people with an account: a visitor is sent to sign in first, a guest is asked to create an account.
@@ -38,6 +39,7 @@ export function AccountPage() {
   const [toast, say] = useToast()
   const [loaded, setLoaded] = useState<Loaded>({ kind: 'loading' })
   const signedIn = auth.ready && auth.viewer === 'account'
+  usePageTitle('Account - Strata')
 
   useEffect(() => {
     if (!client || !signedIn) return
