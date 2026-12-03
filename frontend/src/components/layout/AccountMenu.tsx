@@ -58,7 +58,15 @@ export function AccountMenu() {
         className="inline-flex min-h-11 items-center gap-1.5 rounded-[10px] border border-line-strong px-4 text-[15px] font-medium text-text hover:bg-raised"
       >
         Account
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+        <svg
+          width="14"
+          height="14"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          aria-hidden="true"
+        >
           <path d={open ? 'M6 15l6-6 6 6' : 'M6 9l6 6 6-6'} />
         </svg>
       </button>
