@@ -29,14 +29,14 @@ describe('the opening animation', () => {
   it('plays on the first visit and can be skipped', async () => {
     sessionStorage.clear()
     renderAt('/')
-    const intro = screen.getByRole('button', { name: 'Opening animation. Select to skip.' })
+    const intro = screen.getByRole('button', { name: /Select anywhere to skip/ })
     await userEvent.click(intro)
-    expect(screen.queryByRole('button', { name: /Opening animation/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Select anywhere to skip/ })).not.toBeInTheDocument()
   })
 
   it('does not play again in the same visit', () => {
     renderAt('/')
-    expect(screen.queryByRole('button', { name: /Opening animation/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Select anywhere to skip/ })).not.toBeInTheDocument()
   })
 })
 

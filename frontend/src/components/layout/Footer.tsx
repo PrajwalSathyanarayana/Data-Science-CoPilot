@@ -67,7 +67,7 @@ export function Footer() {
             </nav>
           </div>
         </div>
-        <div className="flex flex-wrap justify-between gap-3 border-t border-line pt-4 text-[13px] text-faint">
+        <div className="flex flex-wrap justify-between gap-3 border-t border-line pt-4 text-[13px] text-muted">
           <span>© {YEAR} Strata</span>
           <span>Your file is deleted once the analysis finishes.</span>
         </div>

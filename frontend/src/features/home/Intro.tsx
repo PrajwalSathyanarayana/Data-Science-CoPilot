@@ -82,7 +82,6 @@ export function Intro() {
     <button
       type="button"
       onClick={() => setPlaying(false)}
-      aria-label="Opening animation. Select to skip."
       className="intro fixed inset-0 z-50 flex cursor-pointer flex-wrap items-center justify-center gap-10 border-0 p-6 text-[#F3F4F6]"
       style={{ background: '#0E1013' }}
     >
