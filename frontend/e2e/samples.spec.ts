@@ -17,6 +17,11 @@ test('open a sample report from the home page and download its PDF', async ({ pa
   await page.getByRole('button', { name: 'PDF report' }).click()
   expect((await download).suggestedFilename()).toBe('hospital-readmissions-report.pdf')
 
+  // The made-up data itself, under its own name, to try the upload with
+  const data = page.waitForEvent('download')
+  await strip.getByRole('link', { name: 'Download the data' }).click()
+  expect((await data).suggestedFilename()).toBe('hospital_readmissions.xlsx')
+
   await strip.getByRole('link', { name: 'Analyse your own file' }).click()
   await expect(page).toHaveURL('/')
 })

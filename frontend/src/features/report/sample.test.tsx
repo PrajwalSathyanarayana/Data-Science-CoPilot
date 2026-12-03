@@ -44,6 +44,10 @@ describe('a sample report', () => {
     const strip = screen.getByRole('region', { name: 'About this sample' })
     expect(strip).toHaveTextContent('A sample report on made-up data. It is a real Strata run, shown read-only.')
     expect(within(strip).getByRole('link', { name: 'Analyse your own file' })).toHaveAttribute('href', '/')
+    expect(within(strip).getByRole('link', { name: 'Download the data' })).toHaveAttribute(
+      'href',
+      '/api/examples/city-energy-daily/data',
+    )
     expect(signedIn).toBeNull()
     expect(document.title).toBe('Sample report: city_energy_daily.csv - Strata')
     // The column to predict was set for the sample, so the page doesn't say a visitor chose it

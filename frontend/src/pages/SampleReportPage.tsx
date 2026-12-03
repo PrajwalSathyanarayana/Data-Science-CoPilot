@@ -8,9 +8,10 @@ import { usePageTitle } from '@/lib/pageTitle'
 import { NotFoundPage } from '@/pages/NotFoundPage'
 
 // /samples/<slug>: one of the four sample reports on made-up data, opened from the home page. It is the normal
-// report page, read-only, with a strip saying what it is and a way to analyse your own file.
+// report page, read-only, with a strip saying what it is, its data to download, and a way to analyse your own file.
 
-function SampleStrip() {
+// The strip above a sample report: what it is, its made-up data to try yourself, and the way to your own report
+function SampleStrip({ slug }: { slug: string }) {
   return (
     <section
       aria-label="About this sample"
@@ -19,12 +20,21 @@ function SampleStrip() {
       <p className="m-0 text-[15px] text-text-2">
         A sample report on made-up data. It is a real Strata run, shown read-only.
       </p>
-      <Link
-        to="/"
-        className="inline-flex min-h-11 items-center rounded-[10px] bg-primary px-[18px] text-[15px] font-semibold text-on-primary no-underline"
-      >
-        Analyse your own file
-      </Link>
+      <div className="flex flex-wrap gap-2.5">
+        <a
+          href={`/api/examples/${slug}/data`}
+          download
+          className="inline-flex min-h-11 items-center rounded-[10px] border border-line-strong px-4 text-[15px] font-semibold text-text no-underline"
+        >
+          Download the data
+        </a>
+        <Link
+          to="/"
+          className="inline-flex min-h-11 items-center rounded-[10px] bg-primary px-[18px] text-[15px] font-semibold text-on-primary no-underline"
+        >
+          Analyse your own file
+        </Link>
+      </div>
     </section>
   )
 }
@@ -81,7 +91,7 @@ export function SampleReportPage() {
         createdAt={data.created_at}
         getDownloads={async () => downloads}
         sample
-        notice={<SampleStrip />}
+        notice={<SampleStrip slug={slug} />}
       />
     )
   }

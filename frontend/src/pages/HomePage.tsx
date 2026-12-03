@@ -48,7 +48,8 @@ export function HomePage() {
               See it on sample data
             </h2>
             <p className="m-0 text-muted">
-              Four made-up datasets, one per kind of question. Each report is a real Strata run.
+              Four made-up datasets, one per kind of question. Each report is a real Strata run: open it, or download
+              the file and analyse it yourself.
             </p>
           </div>
           <ul className="m-0 grid list-none grid-cols-[repeat(auto-fit,minmax(min(100%,260px),1fr))] gap-4 p-0">
