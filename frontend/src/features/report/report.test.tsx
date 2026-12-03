@@ -207,7 +207,7 @@ describe('a finished report', () => {
     const user = userEvent.setup()
     renderAt(PATH)
     await user.click(await screen.findByRole('button', { name: 'Download PDF' }))
-    await waitFor(() => expect(openLink).toHaveBeenCalledWith(LINKS['report.pdf']))
+    await waitFor(() => expect(openLink).toHaveBeenCalledWith(`${window.location.origin}${LINKS['report.pdf']}`))
     expect(calls()).toBe(2) // asked again for links that work for the next hour
     expect(screen.getByRole('status')).toHaveTextContent('Downloading report.pdf')
   })

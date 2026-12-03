@@ -1,6 +1,6 @@
 import { Link, useParams } from 'react-router'
 
-import { ApiError } from '@/api/client'
+import { ApiError, apiUrl } from '@/api/client'
 import { useSampleReport } from '@/api/examples'
 import { SAMPLES } from '@/features/home/content'
 import { ReportView } from '@/features/report/ReportView'
@@ -22,7 +22,7 @@ function SampleStrip({ slug }: { slug: string }) {
       </p>
       <div className="flex flex-wrap gap-2.5">
         <a
-          href={`/api/examples/${slug}/data`}
+          href={apiUrl(`/api/examples/${slug}/data`)}
           download
           className="inline-flex min-h-11 items-center rounded-[10px] border border-line-strong px-4 text-[15px] font-semibold text-text no-underline"
         >

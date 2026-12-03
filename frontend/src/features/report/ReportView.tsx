@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 
+import { apiUrl } from '@/api/client'
 import type { PublicReport } from '@/api/report'
 import { useToast } from '@/components/Toast'
 import { openLink } from '@/lib/navigate'
@@ -112,7 +113,7 @@ export function ReportView({ report, datasetName, createdAt, expiresAt, getDownl
         return
       }
       say(`Downloading ${file}`)
-      openLink(link)
+      openLink(apiUrl(link)) // the server sends its links as /api/... paths
     } catch {
       say("The download couldn't start. Please try again.")
     }

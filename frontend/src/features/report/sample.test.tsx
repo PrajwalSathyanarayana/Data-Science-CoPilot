@@ -46,7 +46,7 @@ describe('a sample report', () => {
     expect(within(strip).getByRole('link', { name: 'Analyse your own file' })).toHaveAttribute('href', '/')
     expect(within(strip).getByRole('link', { name: 'Download the data' })).toHaveAttribute(
       'href',
-      '/api/examples/city-energy-daily/data',
+      `${window.location.origin}/api/examples/city-energy-daily/data`, // the server's address; this site when testing
     )
     expect(signedIn).toBeNull()
     expect(document.title).toBe('Sample report: city_energy_daily.csv - Strata')
@@ -61,7 +61,9 @@ describe('a sample report', () => {
     renderAt('/samples/city-energy-daily')
     const header = (await screen.findByRole('heading', { level: 1 })).closest('header') as HTMLElement
     await userEvent.click(within(header).getByRole('button', { name: /PDF/ }))
-    await waitFor(() => expect(opened).toHaveBeenCalledWith('/api/examples/city-energy-daily/report.pdf'))
+    await waitFor(() =>
+      expect(opened).toHaveBeenCalledWith(`${window.location.origin}/api/examples/city-energy-daily/report.pdf`),
+    )
   })
 
   it('keeps "chosen by Strata" when Strata picked the column for a sample', async () => {

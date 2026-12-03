@@ -20,8 +20,12 @@ export class ApiError extends Error {
 export const NETWORK_PROBLEM = "We couldn't reach Strata. Check your connection and try again."
 const UNEXPECTED = 'Something went wrong on our side. Please try again in a moment.'
 
+// The server's address. On the live site the browser calls it directly (set by VITE_API_URL at build time), so
+// the server sees each visitor's own network address; locally it is this site, which passes /api on to the server.
+const API_BASE = (import.meta.env.VITE_API_URL as string | undefined) || window.location.origin
+
 export function apiUrl(path: string): string {
-  return new URL(path, window.location.origin).toString()
+  return new URL(path, API_BASE).toString()
 }
 
 // FastAPI answers errors as {"detail": "text"} or {"detail": {"message", "reason", "resets_on"}}
