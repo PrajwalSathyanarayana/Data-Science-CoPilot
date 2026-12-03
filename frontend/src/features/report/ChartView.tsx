@@ -297,7 +297,7 @@ export function ChartView({ chart, charts, onJump }: Props) {
             </Dialog.Content>
           </Dialog.Portal>
         </Dialog.Root>
-        <Action onClick={() => void saveImage()} label={`Save "${chart.title}" as an image`}>
+        <Action onClick={() => void saveImage()} label={`Save image: ${chart.title}`}>
           Save image
         </Action>
       </div>

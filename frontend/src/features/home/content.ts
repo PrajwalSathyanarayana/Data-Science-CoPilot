@@ -42,12 +42,12 @@ export const SAMPLES = [
 
 export const STEPS = [
   {
-    color: 'text-band-1',
+    color: 'text-band-1-ink',
     title: 'Upload your file',
     text: 'A CSV or Excel file. Strata checks it in a second, with no AI, and shows which columns can be predicted.',
   },
   {
-    color: 'text-band-3',
+    color: 'text-band-3-ink',
     title: 'Answer only what it needs',
     text: 'Pick the column to predict, or let Strata suggest one. If your dates or units are unclear, it asks; otherwise there is nothing to fill in.',
   },
@@ -75,8 +75,8 @@ export const TRUST = [
 
 // One real number from the weather sample (insight 3), followed from the file to the report
 export const JOURNEY = [
-  { color: 'text-band-1', label: 'Your file', value: 'rainfall_mm, 340 rows' },
-  { color: 'text-band-3', label: 'Python calculates', value: 'mean = 4.59, median = 1.00' },
+  { color: 'text-band-1-ink', label: 'Your file', value: 'rainfall_mm, 340 rows' },
+  { color: 'text-band-3-ink', label: 'Python calculates', value: 'mean = 4.59, median = 1.00' },
   { color: 'text-band-4', label: 'AI explains', value: '"... mean 4.59 vs median 1.00 ..."' },
   { color: 'text-band-5', label: 'Strata checks, then shows it', value: '4.59 and 1.00 match the calculation' },
 ] as const

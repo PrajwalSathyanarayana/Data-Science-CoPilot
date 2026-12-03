@@ -20,9 +20,9 @@ const FLAG_LABELS: Record<string, string> = {
   date_column: 'Dates found',
 }
 const FLAG_COLOURS: Record<string, string> = {
-  class_imbalance: 'text-band-1',
+  class_imbalance: 'text-band-1-ink',
   skewed_distribution: 'text-band-4',
-  date_column: 'text-band-3',
+  date_column: 'text-band-3-ink',
 }
 const PROBLEM_KINDS: Record<string, string> = {
   classification: 'a category',
@@ -210,7 +210,7 @@ export function ReportView({ report, datasetName, createdAt, expiresAt, getDownl
                 key={`${f.kind}-${f.column}`}
                 className="flex flex-col gap-2 rounded-xl border border-line bg-surface p-4"
               >
-                <span className={`text-[13px] font-semibold ${FLAG_COLOURS[f.kind] ?? 'text-band-3'}`}>
+                <span className={`text-[13px] font-semibold ${FLAG_COLOURS[f.kind] ?? 'text-band-3-ink'}`}>
                   {FLAG_LABELS[f.kind] ?? 'Noticed'}
                 </span>
                 <span className="text-[15px] font-semibold">{label(f.column)}</span>

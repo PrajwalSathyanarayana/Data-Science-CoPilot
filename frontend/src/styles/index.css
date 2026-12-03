@@ -39,6 +39,9 @@
   --color-band-3: var(--band-3);
   --color-band-4: var(--band-4);
   --color-band-5: var(--band-5);
+  /* The green and blue bands as text: a deeper shade in light mode, so small labels stay easy to read */
+  --color-band-1-ink: var(--band-1-ink);
+  --color-band-3-ink: var(--band-3-ink);
 }
 
 /* Dark: the default */
@@ -76,6 +79,8 @@
   --band-3: #38bdf8;
   --band-4: #818cf8;
   --band-5: #c084fc;
+  --band-1-ink: #34d399;
+  --band-3-ink: #38bdf8;
 }
 
 /* Light: the same names, deeper accents so text stays readable on white */
@@ -112,6 +117,8 @@
   --band-3: #0284c7;
   --band-4: #4f46e5;
   --band-5: #9333ea;
+  --band-1-ink: #047857;
+  --band-3-ink: #0369a1;
 }
 
 @layer base {
@@ -127,6 +134,11 @@
   }
   a {
     color: var(--link);
+  }
+  /* A link inside a sentence is underlined, so it doesn't rely on colour alone */
+  :where(p, li) a {
+    text-decoration: underline;
+    text-underline-offset: 2px;
   }
   :focus-visible {
     outline: 2px solid var(--focus);

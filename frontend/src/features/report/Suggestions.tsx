@@ -29,7 +29,7 @@ export function Hypotheses({ suggestions }: { suggestions: SuggestionSet }) {
         <ol className="m-0 flex list-none flex-col gap-2.5 p-0">
           {suggestions.hypotheses.map((h) => (
             <li key={h.number} className="flex gap-3.5 rounded-xl border border-line bg-surface px-4.5 py-4">
-              <span className="min-w-5 text-[15px] font-bold text-band-3">{h.number}</span>
+              <span className="min-w-5 text-[15px] font-bold text-band-3-ink">{h.number}</span>
               <span className="flex flex-col gap-1.5">
                 <span className="text-base leading-snug font-semibold">{h.statement}</span>
                 <span className="text-sm leading-relaxed text-muted">

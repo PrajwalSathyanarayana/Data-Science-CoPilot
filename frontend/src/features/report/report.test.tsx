@@ -155,7 +155,7 @@ describe('a finished report', () => {
     const user = userEvent.setup()
     renderAt(PATH)
     const figure = await screen.findByRole('figure', { name: /Class balance of storm_warning/ })
-    await user.click(within(figure).getByRole('button', { name: /Save .* as an image/ }))
+    await user.click(within(figure).getByRole('button', { name: /^Save image: / }))
     const { saved } = await import('@/test/fakePlotly')
     await waitFor(() => expect(saved).toHaveLength(1))
     expect(saved[0]!.figure).toMatchObject({ layout: { title: { text: 'Class balance of storm_warning' } } })
