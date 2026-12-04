@@ -1,0 +1,300 @@
+"""Score a Strata run against the answer keys. Free: no AI is called here.
+
+Run from the project root:
+    python -m eval.score                         the latest Strata run in eval/runs/
+    python -m eval.score --run eval/runs/<dir>   a chosen run
+
+Writes scores.json in the run's folder and prints the summary. What is scored, on which uploads:
+    reading      row count and missing values (placeholders included) agree with the key: 24 clean files
+    refusal      the oversized file is refused before anything runs
+    target       Strata's suggested target equals the documented one: 21 files with a target
+    problem      classification / regression / grouping named correctly: 22 files
+    recall       share of each key's must-find facts the report mentions: clean files
+    detection    planted problems found (recall) and reported problems that are real (precision): 10 copies
+    consistency  repeated files give the same target, problem type and must-finds
+    cost, time   from the run itself
+
+"The report mentions a fact" means one item of the report (an insight, a finding, a flag, a caution or a loading
+note) names the fact's column(s) and uses words of the fact's kind (for a correlation, both columns and words such
+as "correlated" or "move together"). It is a fixed, published rule, so anyone gets the same scores; the judge
+step measures wording quality separately.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import statistics
+import sys
+from itertools import combinations
+from pathlib import Path
+
+from eval import download as dl
+from eval import faults as F
+from eval import make_keys as mk
+from eval.run import RUNS_DIR
+
+# Words that show which kind of fact an item is about
+KIND_WORDS = {
+    "missing": r"missing|gaps?\b|blank|empty|not recorded|null",
+    "placeholder_missing": r"placeholder|stands? (in )?for missing|means missing|marks? missing|'\?'|\"\?\"|"
+                           r"-200|\bunknown\b|n/a|'-'",
+    "correlation": r"correlat|move together|moves with|tracks?\b|\br ?= ?|strong(ly)? (link|relat)|"
+                   r"near[- ]duplicate|redundan|same information|almost (fully )?determin|\beta\b|cram",
+    "skew": r"skew|long[- ]tail|right[- ]tail|heavy[- ]tail|outlier|extreme|log",
+    "imbalance": r"rare|imbalanc|minority|only \d|\d+(\.\d+)?\s?%",
+    "id": r"identifier|\bids?\b|unique|row number|index",
+    "leak": r"leak|give[sn]? (the answer )?away|copy|copies|near[- ]duplicate|same as the target|derived|"
+            r"\bsum\b|add(s)? up|known (only )?after|almost (fully )?determin",
+    "not_predictive": r"label|identifier|not (a )?predict|\bcodes?\b|\bnames?\b",
+    "cancellations": r"cancel|return|negative",
+    "outlier": r"outlier|extreme|unusual|too (large|high|big)|typo|error|times (larger|higher|bigger)",
+    "mixed_units": r"\bunits?\b|\bkg\b|\blbs?\b|pound|kilogram|convert",
+    "date_order": r"day[- ]first|dd/mm|day/month|day and month|date",
+    "duplicate_rows": r"duplicate|repeated|twice|same row|identical rows",
+    "constant_column": r"constant|same value|single value|no variation|only one value|never changes|one value",
+}
+KIND_WORDS["skewed_target"] = KIND_WORDS["skew"]
+KIND_WORDS["near_duplicate"] = KIND_WORDS["correlation"]
+TWO_COLUMN_KINDS = {"correlation", "near_duplicate", "leak"}
+NO_COLUMN_KINDS = {"duplicate_rows"}
+
+
+# --- What the report says, as separate items ---
+
+
+def normalise(text: str) -> str:
+    """Lower case, with _ - . ( ) as spaces, so 'native-country' matches 'native country'."""
+    return re.sub(r"\s+", " ", re.sub(r"[_\-.()/]", " ", str(text).lower())).strip()
+
+
+def report_items(report: dict, analysis: dict) -> list[dict]:
+    """Every separate statement in a finished report, with whether it is presented as a problem."""
+    items = []
+    for i in report.get("insights", []):
+        items.append({"text": f"{i['headline']} {i['detail']}", "problem": i["category"] == "data_quality"})
+    for f in report.get("findings", []):
+        items.append({"text": f["text"], "problem": f["category"] == "data_quality"})
+    for flag in report.get("plan", {}).get("flags", []):
+        items.append({"text": f"{flag['column']}: {flag['detail']}", "problem": True})
+    readiness = (report.get("suggestions") or {}).get("readiness") or {}
+    for line in readiness.get("reasons", []) + readiness.get("cautions", []):
+        items.append({"text": line, "problem": True})
+    for note in (analysis.get("loading_notes") or []) + (analysis.get("unit_notes") or []):
+        items.append({"text": note if isinstance(note, str) else json.dumps(note), "problem": True})
+    return items
+
+
+def mentions(item_text: str, kind: str, columns: list[str]) -> bool:
+    """Does this one statement name the fact's column(s) and use words of its kind?"""
+    text = normalise(item_text)
+    if not re.search(KIND_WORDS[kind], item_text, flags=re.IGNORECASE):
+        return False
+    if kind in NO_COLUMN_KINDS or not columns:
+        return True
+    named = sum(normalise(c) in text for c in columns)
+    return named >= (2 if kind in TWO_COLUMN_KINDS and len(columns) >= 2 else 1)
+
+
+def found(items: list[dict], kind: str, columns: list[str]) -> bool:
+    return any(mentions(i["text"], kind, columns) for i in items)
+
+
+# --- One upload's scores ---
+
+
+def reading_score(key: dict, analysis: dict) -> dict:
+    """Rows, and each key column's missing count, as Strata read them."""
+    payloads = {t["tool_name"]: t["payload"] for t in analysis["tool_results"] if t["success"]}
+    rows = payloads.get("dataset_inspector", {}).get("shape", {}).get("rows")
+    strata_missing = {c["name"]: c["missing"] + c.get("placeholders", 0)
+                      for c in payloads.get("missing_value_analyzer", {}).get("columns", [])}
+    checked = [m for m in key["missing"]]
+    agree = [m["column"] for m in checked if strata_missing.get(m["column"]) == m["count"]]
+    return {
+        "rows_key": key["rows"], "rows_strata": rows, "rows_match": rows == key["rows"],
+        "missing_columns": len(checked), "missing_match": len(agree),
+        "missing_disagree": [m["column"] for m in checked if m["column"] not in agree],
+    }
+
+
+def recall_score(key: dict, items: list[dict]) -> dict:
+    results = {m["id"]: found(items, m["kind"], m["columns"]) for m in key["must_find"]}
+    return {"total": len(results), "found": sum(results.values()), "items": results}
+
+
+def is_real(item: dict, key: dict, planted: dict | None) -> bool:
+    """A reported problem is real if it matches the planted fault or any fact in the source file's key."""
+    facts = [(m["kind"], m["columns"]) for m in key["must_find"]]
+    facts += [("missing", [m["column"]]) for m in key["missing"]]
+    facts += [("correlation", c["columns"]) for c in key["correlations"]]
+    facts += [("skew", [s["column"]]) for s in key["skewed"]]
+    facts += [("id", [c]) for c in key["id_columns"]]
+    facts += [("imbalance", [key["target"]["column"]])] if key.get("target") else []
+    # A whole-file statement ("5 of 9 columns have gaps") names no column: it is real when the file has that kind
+    # of fact at all. One that names columns must match a fact about those columns.
+    text = normalise(item["text"])
+    if not any(normalise(c) in text for c in key.get("column_names", [])):
+        facts += [("missing", [])] if key["missing"] else []
+        facts += [("correlation", [])] if key["correlations"] else []
+    if planted:
+        facts.append((planted["kind"], planted["columns"]))
+    return any(mentions(item["text"], kind, cols) for kind, cols in facts)
+
+
+# --- The whole run ---
+
+
+def load_report(reports_dir: Path, report_id: str) -> tuple[dict, dict]:
+    folder = reports_dir / report_id
+    return (json.loads((folder / "report.json").read_text(encoding="utf-8")),
+            json.loads((folder / "analysis.json").read_text(encoding="utf-8")))
+
+
+def score_run(run_dir: Path, keys_dir: Path = mk.KEYS_DIR, fault_keys_dir: Path = F.FAULT_KEYS_DIR) -> dict:
+    run = json.loads((run_dir / "run.json").read_text(encoding="utf-8"))
+    problems = {d["slug"]: d["problem"] for d in dl.load_manifest()}
+    reports_dir = run_dir / "reports"
+    per_upload, repeats = [], {}
+
+    for upload in run["uploads"]:
+        name, group = upload["name"], upload["group"]
+        entry = {"name": name, "group": group, "status": upload["status"], "as_expected": upload["as_expected"]}
+        if group == "fault":
+            fault_key = json.loads((fault_keys_dir / f"{name}.json").read_text(encoding="utf-8"))
+            key = json.loads((keys_dir / f"{fault_key['source']}.json").read_text(encoding="utf-8"))
+        else:
+            fault_key = None
+            key = json.loads((keys_dir / f"{name.split('#')[0]}.json").read_text(encoding="utf-8"))
+
+        if upload["status"] == "done":
+            report, analysis = load_report(reports_dir, upload["report_id"])
+            items = report_items(report, analysis)
+            target = key.get("target") or {}
+            entry["target_key"] = target.get("column")
+            entry["target_strata"] = upload.get("suggested_target")
+            entry["problem_key"] = problems[key["slug"]]
+            entry["problem_strata"] = upload.get("problem_type")
+            if group != "fault":
+                entry["reading"] = reading_score(key, analysis)
+                entry["recall"] = recall_score(key, items)
+            else:
+                planted = fault_key["planted"]
+                problems = [i for i in items if i["problem"]]
+                entry["detection"] = {
+                    "planted_kind": planted["kind"],
+                    "found": found(items, planted["kind"], planted["columns"]),
+                    "reported_problems": len(problems),
+                    "real_problems": sum(is_real(i, key, planted) for i in problems),
+                    "strata_checks_for_it": planted["strata_checks_for_it"],
+                }
+            if group in ("clean", "repeat") and name.split("#")[0] in run_repeated(run):
+                repeats.setdefault(name.split("#")[0], []).append(entry)
+        per_upload.append(entry)
+
+    return {"run": run_dir.name, "mode": run["mode"], "commit": run["commit"],
+            "summary": summarise(per_upload, repeats, run), "uploads": per_upload}
+
+
+def run_repeated(run: dict) -> set[str]:
+    return {u["name"].split("#")[0] for u in run["uploads"] if u["group"] == "repeat"}
+
+
+def share(n: int, d: int) -> dict:
+    return {"n": n, "of": d, "pct": round(100 * n / d, 1) if d else None}
+
+
+def summarise(per_upload: list[dict], repeats: dict, run: dict) -> dict:
+    clean = [u for u in per_upload if u["group"] == "clean"]
+    done = [u for u in clean if u["status"] == "done"]
+    with_target = [u for u in done if u.get("target_key")]
+    with_problem = [u for u in done if u.get("problem_key")]
+    faults = [u for u in per_upload if u["group"] == "fault"]
+    detected = [u for u in faults if u.get("detection", {}).get("found")]
+    reported = sum(u.get("detection", {}).get("reported_problems", 0) for u in faults)
+    real = sum(u.get("detection", {}).get("real_problems", 0) for u in faults)
+    recall_pct = 100 * len(detected) / len(faults) if faults else None
+    precision_pct = 100 * real / reported if reported else None
+    f1 = (2 * recall_pct * precision_pct / (recall_pct + precision_pct)
+          if recall_pct and precision_pct else None)
+    must_total = sum(u["recall"]["total"] for u in done)
+    must_found = sum(u["recall"]["found"] for u in done)
+    refused = [u for u in clean if u["status"] == "refused"]
+
+    consistency = {}
+    for slug, entries in repeats.items():
+        sets = [{k for k, v in e["recall"]["items"].items() if v} for e in entries if "recall" in e]
+        pairs = [len(a & b) / len(a | b) if a | b else 1.0 for a, b in combinations(sets, 2)]
+        consistency[slug] = {
+            "runs": len(entries),
+            "same_target": len({e.get("target_strata") for e in entries}) == 1,
+            "same_problem": len({e.get("problem_strata") for e in entries}) == 1,
+            "must_find_overlap": round(statistics.mean(pairs), 3) if pairs else None,
+        }
+
+    uploads = run["uploads"]
+    done_all = [u for u in uploads if u["status"] == "done"]
+    return {
+        "analysed": share(len(done), len(clean) - len(refused)),
+        "refusal_as_expected": all(u["as_expected"] for u in refused) and bool(refused),
+        "reading_rows": share(sum(u["reading"]["rows_match"] for u in done), len(done)),
+        "reading_missing_columns": share(sum(u["reading"]["missing_match"] for u in done),
+                                         sum(u["reading"]["missing_columns"] for u in done)),
+        "target": share(sum(u["target_strata"] == u["target_key"] for u in with_target), len(with_target)),
+        "problem_type": share(sum(u["problem_strata"] == u["problem_key"] for u in with_problem), len(with_problem)),
+        "must_find_recall": share(must_found, must_total),
+        "detection": {
+            "recall": share(len(detected), len(faults)),
+            "precision": share(real, reported),
+            "f1_pct": round(f1, 1) if f1 else None,
+            "missed": [u["name"] for u in faults if not u.get("detection", {}).get("found")],
+        },
+        "consistency": consistency,
+        "cost_usd": {"total": round(sum(u.get("cost_usd", 0) for u in uploads), 4),
+                     "median_per_report": statistics.median([u.get("cost_usd", 0) for u in done_all]) if done_all else None},
+        "seconds": {"median_per_report": statistics.median([u["seconds"] for u in done_all]) if done_all else None,
+                    "max": max((u["seconds"] for u in done_all), default=None)},
+    }
+
+
+def latest_run() -> Path | None:
+    runs = sorted(p for p in RUNS_DIR.glob("*-*") if (p / "run.json").exists())
+    return runs[-1] if runs else None
+
+
+def show(name: str, s: dict) -> str:
+    return f"{name:<28} {s['n']}/{s['of']}" + (f"  ({s['pct']}%)" if s["pct"] is not None else "")
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="Score a Strata run against the answer keys (free).")
+    parser.add_argument("--run", type=Path, help="the run folder (default: the latest Strata run)")
+    args = parser.parse_args(argv)
+    run_dir = args.run or latest_run()
+    if not run_dir or not (run_dir / "run.json").exists():
+        print("No Strata run found: run python -m eval.run first")
+        return 1
+
+    scores = score_run(run_dir)
+    (run_dir / "scores.json").write_text(json.dumps(scores, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    s = scores["summary"]
+    print(f"Run {scores['run']} ({scores['mode']}, commit {scores['commit']})")
+    for name in ("analysed", "reading_rows", "reading_missing_columns", "target", "problem_type", "must_find_recall"):
+        print(show(name, s[name]))
+    print(f"{'refusal_as_expected':<28} {s['refusal_as_expected']}")
+    d = s["detection"]
+    print(show("detection recall", d["recall"]), "|", show("precision", d["precision"]).strip(), "| F1", d["f1_pct"])
+    if d["missed"]:
+        print(f"{'missed faults':<28} {', '.join(d['missed'])}")
+    for slug, c in s["consistency"].items():
+        print(f"consistency {slug:<16} same target {c['same_target']}, same problem {c['same_problem']}, "
+              f"must-find overlap {c['must_find_overlap']}")
+    print(f"{'cost':<28} ${s['cost_usd']['total']:.2f} total; median ${s['cost_usd']['median_per_report']} a report")
+    print(f"{'time':<28} median {s['seconds']['median_per_report']} s, longest {s['seconds']['max']} s")
+    print(f"\nSaved {run_dir / 'scores.json'}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
