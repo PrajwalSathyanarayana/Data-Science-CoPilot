@@ -33,6 +33,7 @@ def test_a_live_run_without_confirm_stops_before_any_analysis(capsys, tmp_path, 
     data = tmp_path / "iris.csv"
     data.write_text("a\n1\n")
     monkeypatch.setattr(R, "uploads", lambda only=None: [R.Upload("iris", "clean", data, "analysed")])
+    monkeypatch.setattr(R, "RUNS_DIR", tmp_path / "runs")
     assert R.main(["--live"]) == 1
     assert "Add --confirm to run it" in capsys.readouterr().out
-    assert not R.RUNS_DIR.exists() or not any(p.name.endswith("-live") for p in R.RUNS_DIR.iterdir())
+    assert not (tmp_path / "runs").exists()  # no run folder was started

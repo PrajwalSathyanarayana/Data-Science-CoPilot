@@ -98,3 +98,15 @@ def test_a_small_run_is_scored_end_to_end(tmp_path, monkeypatch):
     assert s["detection"]["recall"]["n"] == 1
     assert s["detection"]["precision"] == {"n": 2, "of": 2, "pct": 100.0}
     assert s["cost_usd"]["total"] == 0.9
+
+
+def test_names_are_compared_the_way_strata_tidies_them():
+    assert S.same_name("survived", "Survived")
+    assert S.same_name("native country", "native-country")
+    assert not S.same_name(None, "Survived")
+    report_names = {"payload": {"columns": [{"name": "age", "missing": 177, "placeholders": 0}]}}
+    analysis = {"tool_results": [
+        {"tool_name": "dataset_inspector", "success": True, "payload": {"shape": {"rows": 891}}},
+        {"tool_name": "missing_value_analyzer", "success": True, **report_names}]}
+    key = {"rows": 891, "missing": [{"column": "Age", "count": 177, "pct": 19.87}]}
+    assert S.reading_score(key, analysis)["missing_match"] == 1

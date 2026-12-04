@@ -97,6 +97,10 @@ def mentions(item_text: str, kind: str, columns: list[str]) -> bool:
     return named >= (2 if kind in TWO_COLUMN_KINDS and len(columns) >= 2 else 1)
 
 
+def same_name(strata: str | None, key: str | None) -> bool:
+    return strata is not None and key is not None and normalise(strata) == normalise(key)
+
+
 def found(items: list[dict], kind: str, columns: list[str]) -> bool:
     return any(mentions(i["text"], kind, columns) for i in items)
 
@@ -108,10 +112,11 @@ def reading_score(key: dict, analysis: dict) -> dict:
     """Rows, and each key column's missing count, as Strata read them."""
     payloads = {t["tool_name"]: t["payload"] for t in analysis["tool_results"] if t["success"]}
     rows = payloads.get("dataset_inspector", {}).get("shape", {}).get("rows")
-    strata_missing = {c["name"]: c["missing"] + c.get("placeholders", 0)
+    # Strata trims and lower-cases column names when it reads a file, so names are compared tidied
+    strata_missing = {normalise(c["name"]): c["missing"] + c.get("placeholders", 0)
                       for c in payloads.get("missing_value_analyzer", {}).get("columns", [])}
     checked = [m for m in key["missing"]]
-    agree = [m["column"] for m in checked if strata_missing.get(m["column"]) == m["count"]]
+    agree = [m["column"] for m in checked if strata_missing.get(normalise(m["column"])) == m["count"]]
     return {
         "rows_key": key["rows"], "rows_strata": rows, "rows_match": rows == key["rows"],
         "missing_columns": len(checked), "missing_match": len(agree),
@@ -228,7 +233,7 @@ def summarise(per_upload: list[dict], repeats: dict, run: dict) -> dict:
         pairs = [len(a & b) / len(a | b) if a | b else 1.0 for a, b in combinations(sets, 2)]
         consistency[slug] = {
             "runs": len(entries),
-            "same_target": len({e.get("target_strata") for e in entries}) == 1,
+            "same_target": len({normalise(e.get("target_strata") or "") for e in entries}) == 1,
             "same_problem": len({e.get("problem_strata") for e in entries}) == 1,
             "must_find_overlap": round(statistics.mean(pairs), 3) if pairs else None,
         }
@@ -237,11 +242,12 @@ def summarise(per_upload: list[dict], repeats: dict, run: dict) -> dict:
     done_all = [u for u in uploads if u["status"] == "done"]
     return {
         "analysed": share(len(done), len(clean) - len(refused)),
-        "refusal_as_expected": all(u["as_expected"] for u in refused) and bool(refused),
+        "refusal_as_expected": all(u["as_expected"] for u in refused) if refused else None,  # None: not in this run
         "reading_rows": share(sum(u["reading"]["rows_match"] for u in done), len(done)),
         "reading_missing_columns": share(sum(u["reading"]["missing_match"] for u in done),
                                          sum(u["reading"]["missing_columns"] for u in done)),
-        "target": share(sum(u["target_strata"] == u["target_key"] for u in with_target), len(with_target)),
+        "target": share(sum(same_name(u["target_strata"], u["target_key"]) for u in with_target),
+                        len(with_target)),
         "problem_type": share(sum(u["problem_strata"] == u["problem_key"] for u in with_problem), len(with_problem)),
         "must_find_recall": share(must_found, must_total),
         "detection": {
