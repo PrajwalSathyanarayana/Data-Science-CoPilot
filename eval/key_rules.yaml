@@ -1,0 +1,102 @@
+# How the answer keys are made (python -m eval.make_keys). Written 2026-12-03, before any Strata run on these
+# datasets, and kept apart from Strata's own settings so Strata is never graded by its own yardstick.
+#
+# rules     the fixed thresholds: standard textbook values, not Strata's
+# read      how to read each file, from its own documentation (independent of Strata's loader): separator,
+#           decimal mark, and the exact markers that mean "missing". An empty cell is always missing.
+#           codes: columns the documentation describes as category codes; numbers, but not quantities, so they are
+#           left out of the skew, correlation and ID rules
+# known     quirks a dataset's own documentation states, each with its source. Every one is a must-find.
+
+rules:
+  missing_pct_over: 5.0          # a column with more than 5% missing values
+  correlation_abs_over: 0.9      # two numeric columns with |Pearson r| above 0.9
+  skew_abs_over: 2.0             # a numeric column with |skewness| above 2
+  minority_share_under: 0.15     # a classification target whose smallest class is under 15% of rows
+  id_min_rows: 20                # an all-unique whole-number or text column (on at least 20 rows) is an ID
+  must_find_per_kind: 5          # at most this many must-finds per rule, largest first (all are still listed)
+  skew_min_distinct: 10          # skew is measured only on columns with at least 10 different values (not codes or flags)
+
+read:
+  titanic: {}
+  adult: {na: ["?"], skipinitialspace: true}
+  bank-marketing: {sep: ";"}
+  iranian-churn: {}
+  online-shoppers: {}
+  heart-disease: {na: ["?"]}
+  diabetes-130: {na: ["?"], codes: [admission_type_id, discharge_disposition_id, admission_source_id]}  # IDS_mapping.csv
+  breast-cancer: {}
+  iris: {}
+  penguins: {na: ["NA"]}
+  sms-spam: {sep: "\t", quoting: none}
+  wine-quality: {sep: ";"}
+  real-estate: {excel: true}
+  communities-crime: {na: ["?"], codes: [state, county, community, fold]}
+  bike-sharing: {}
+  student-performance: {sep: ";"}
+  absenteeism: {sep: ";", codes: [ID, Reason for absence, Month of absence]}
+  forest-fires: {}
+  energy-efficiency: {excel: true}
+  beijing-pm25: {na: ["NA"]}
+  automobile: {na: ["?"]}
+  air-quality: {sep: ";", decimal: ",", na: [-200], drop_empty: true}
+  online-retail: {excel: true}
+  wholesale-customers: {}
+  household-power: {skip: true}   # over the upload limit: the key is the refusal, not its contents
+
+known:
+  adult:
+    - kind: placeholder_missing
+      columns: [workclass, occupation, native-country]
+      statement: "? marks missing values"
+      source: https://archive.ics.uci.edu/dataset/2/adult
+  bank-marketing:
+    - kind: placeholder_missing
+      columns: [job, education, contact, poutcome]
+      statement: "\"unknown\" is used where the value is missing"
+      source: https://archive.ics.uci.edu/dataset/222/bank+marketing (bank-additional-names.txt)
+  heart-disease:
+    - kind: placeholder_missing
+      columns: [ca, thal]
+      statement: "? marks missing values"
+      source: https://archive.ics.uci.edu/dataset/45/heart+disease
+  diabetes-130:
+    - kind: placeholder_missing
+      columns: [weight, payer_code, medical_specialty]
+      statement: "? marks missing values"
+      source: https://archive.ics.uci.edu/dataset/296/diabetes+130-us+hospitals+for+years+1999-2008
+  communities-crime:
+    - kind: not_predictive
+      columns: [state, county, community, communityname, fold]
+      statement: "the first 5 columns are labels, not predictors"
+      source: https://archive.ics.uci.edu/dataset/183/communities+and+crime
+  bike-sharing:
+    - kind: leak
+      columns: [casual, registered, cnt]
+      statement: "cnt is casual + registered, so both give the answer away"
+      source: https://archive.ics.uci.edu/dataset/275/bike+sharing+dataset (Readme.txt)
+  student-performance:
+    - kind: leak
+      columns: [G1, G2, G3]
+      statement: "G3 is strongly correlated with the earlier grades G1 and G2"
+      source: https://archive.ics.uci.edu/dataset/320/student+performance
+  forest-fires:
+    - kind: skewed_target
+      columns: [area]
+      statement: "area is very skewed towards 0.0 (a log transform may help)"
+      source: https://archive.ics.uci.edu/dataset/162/forest+fires
+  air-quality:
+    - kind: placeholder_missing
+      columns: ["CO(GT)", "NMHC(GT)", "NOx(GT)", "NO2(GT)"]
+      statement: "-200 marks missing values"
+      source: https://archive.ics.uci.edu/dataset/360/air+quality
+  online-retail:
+    - kind: cancellations
+      columns: [InvoiceNo, Quantity]
+      statement: "invoice codes starting with C are cancellations (negative quantities)"
+      source: https://archive.ics.uci.edu/dataset/352/online+retail
+  automobile:
+    - kind: placeholder_missing
+      columns: [normalized-losses, price]
+      statement: "? marks missing values"
+      source: https://archive.ics.uci.edu/dataset/10/automobile
