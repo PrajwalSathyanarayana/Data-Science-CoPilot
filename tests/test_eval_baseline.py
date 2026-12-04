@@ -42,6 +42,13 @@ def test_the_comparison_runs_on_the_12_marked_datasets():
     assert len(B.comparison_datasets()) == 12
 
 
+def test_the_baseline_gets_the_same_files_as_strata_plus_the_fault_copies():
+    items = B.baseline_uploads()
+    assert len(items) == 22 and sum(u.group == "fault" for u in items) == 10
+    assert "household-power" not in {u.name for u in items}  # not a comparison dataset
+    assert [u.name for u in B.baseline_uploads({"titanic"})] == ["titanic"]  # no repeats on this side
+
+
 def test_the_prompt_asks_for_strata_s_parts_and_gives_nothing_away():
     prompt = B.SYSTEM_PROMPT + B.USER_PROMPT
     for section in ("## Target and problem type", "## What is worth knowing", "## Hypotheses to test",

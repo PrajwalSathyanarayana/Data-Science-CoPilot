@@ -264,8 +264,103 @@ def summarise(per_upload: list[dict], repeats: dict, run: dict) -> dict:
     }
 
 
+# --- Claude's reports, scored with the same rules on the same files ---
+
+
+def markdown_items(text: str) -> list[dict]:
+    """Each paragraph or list line of a Markdown report is one statement, like one Strata insight."""
+    items = []
+    for block in re.split(r"\n\s*\n", text):
+        lines = [line for line in block.splitlines() if line.strip() and not line.startswith("#")]
+        if lines and all(re.match(r"\s*(\d+\.|[-*])\s", line) for line in lines):
+            items += [{"text": line, "problem": True} for line in lines]
+        elif lines:
+            items.append({"text": " ".join(lines), "problem": True})
+    return items
+
+
+def target_section(text: str) -> str:
+    match = re.search(r"## Target and problem type\s*(.*?)(\n## |\Z)", text, flags=re.DOTALL)
+    return match.group(1) if match else ""
+
+
+PROBLEM_WORDS = {"classification": r"classif", "regression": r"regression", "clustering": r"cluster|grouping"}
+
+
+def claude_target(section: str, key: dict) -> tuple[bool | None, bool | None]:
+    """Did Claude's target section name the documented target, and the right problem type (and no other)?"""
+    target = key.get("target")
+    named = (re.search(rf"\b{re.escape(normalise(target['column']))}\b", normalise(section)) is not None
+             if target else None)
+    problem = None
+    if key.get("problem"):
+        said = {p for p, words in PROBLEM_WORDS.items() if re.search(words, section, flags=re.IGNORECASE)}
+        problem = said == {key["problem"]}
+    return named, problem
+
+
+def versus_claude(run_dir: Path, baseline_dir: Path, per_upload: list[dict], keys_dir: Path = mk.KEYS_DIR,
+                  fault_keys_dir: Path = F.FAULT_KEYS_DIR) -> dict:
+    """Strata and Claude side by side, only on files both finished, with the same matching rules."""
+    baseline = json.loads((baseline_dir / "baseline.json").read_text(encoding="utf-8"))
+    run = {u["name"]: u for u in json.loads((run_dir / "run.json").read_text(encoding="utf-8"))["uploads"]}
+    strata = {u["name"]: u for u in per_upload if u["status"] == "done"}
+    problems = {d["slug"]: d["problem"] for d in dl.load_manifest()}
+    rows = []
+    for result in baseline["results"]:
+        name = result["slug"]
+        if result["status"] != "done" or name not in strata:
+            continue
+        text = (baseline_dir / f"{name}.md").read_text(encoding="utf-8")
+        items = markdown_items(text)
+        row = {"name": name, "group": result.get("group", "fault" if name.startswith("fault-") else "clean"),
+               "cost": {"strata": run[name].get("cost_usd"), "claude": result["cost_usd"]},
+               "seconds": {"strata": run[name]["seconds"], "claude": result["seconds"]}}
+        if row["group"] == "fault":
+            planted = json.loads((fault_keys_dir / f"{name}.json").read_text(encoding="utf-8"))["planted"]
+            row["detected"] = {"strata": strata[name]["detection"]["found"],
+                               "claude": found(items, planted["kind"], planted["columns"])}
+        else:
+            key = json.loads((keys_dir / f"{name}.json").read_text(encoding="utf-8"))
+            key["problem"] = problems[name]
+            claude_recall = recall_score(key, items)
+            named, problem = claude_target(target_section(text), key)
+            row["must_find"] = {"of": claude_recall["total"], "strata": strata[name]["recall"]["found"],
+                                "claude": claude_recall["found"]}
+            row["target"] = {"strata": same_name(strata[name]["target_strata"], strata[name]["target_key"])
+                             if strata[name]["target_key"] else None, "claude": named}
+            row["problem"] = {"strata": strata[name]["problem_strata"] == problems[name], "claude": problem}
+        rows.append(row)
+
+    def total(field, side, rows_=rows):
+        return sum(r[field][side] or 0 for r in rows_ if field in r)
+
+    def sides(field, of=None):
+        chosen = [r for r in rows if field in r and r[field].get("strata") is not None]
+        d = of(chosen) if of else len(chosen)
+        return {"strata": share(total(field, "strata", chosen), d), "claude": share(total(field, "claude", chosen), d)}
+
+    return {
+        "baseline_run": baseline_dir.name,
+        "files": len(rows),
+        "must_find_recall": sides("must_find", of=lambda chosen: sum(r["must_find"]["of"] for r in chosen)),
+        "target": sides("target"),
+        "problem_type": sides("problem"),
+        "fault_detection": sides("detected"),
+        "cost_usd": {side: round(sum(r["cost"][side] or 0 for r in rows), 4) for side in ("strata", "claude")},
+        "median_seconds": {side: statistics.median([r["seconds"][side] for r in rows]) if rows else None
+                           for side in ("strata", "claude")},
+        "files_detail": rows,
+    }
+
+
 def latest_run() -> Path | None:
     runs = sorted(p for p in RUNS_DIR.glob("*-*") if (p / "run.json").exists())
+    return runs[-1] if runs else None
+
+
+def latest_baseline() -> Path | None:
+    runs = sorted(p for p in RUNS_DIR.glob("*-baseline") if (p / "baseline.json").exists())
     return runs[-1] if runs else None
 
 
@@ -274,8 +369,9 @@ def show(name: str, s: dict) -> str:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Score a Strata run against the answer keys (free).")
+    parser = argparse.ArgumentParser(description="Score a Strata run (and the Claude baseline) against the answer keys (free).")
     parser.add_argument("--run", type=Path, help="the run folder (default: the latest Strata run)")
+    parser.add_argument("--baseline", type=Path, help="the Claude baseline folder (default: the latest)")
     args = parser.parse_args(argv)
     run_dir = args.run or latest_run()
     if not run_dir or not (run_dir / "run.json").exists():
@@ -283,6 +379,9 @@ def main(argv: list[str] | None = None) -> int:
         return 1
 
     scores = score_run(run_dir)
+    baseline_dir = args.baseline or latest_baseline()
+    if baseline_dir:
+        scores["versus_claude"] = versus_claude(run_dir, baseline_dir, scores["uploads"])
     (run_dir / "scores.json").write_text(json.dumps(scores, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     s = scores["summary"]
     print(f"Run {scores['run']} ({scores['mode']}, commit {scores['commit']})")
@@ -298,6 +397,13 @@ def main(argv: list[str] | None = None) -> int:
               f"must-find overlap {c['must_find_overlap']}")
     print(f"{'cost':<28} ${s['cost_usd']['total']:.2f} total; median ${s['cost_usd']['median_per_report']} a report")
     print(f"{'time':<28} median {s['seconds']['median_per_report']} s, longest {s['seconds']['max']} s")
+    if "versus_claude" in scores:
+        v = scores["versus_claude"]
+        print(f"\nStrata vs Claude ({v['baseline_run']}, {v['files']} files both finished)")
+        for name in ("must_find_recall", "target", "problem_type", "fault_detection"):
+            print(f"{name:<28} Strata {show('', v[name]['strata']).strip()}   Claude {show('', v[name]['claude']).strip()}")
+        print(f"{'cost':<28} Strata ${v['cost_usd']['strata']:.2f}   Claude ${v['cost_usd']['claude']:.2f}")
+        print(f"{'median time':<28} Strata {v['median_seconds']['strata']} s   Claude {v['median_seconds']['claude']} s")
     print(f"\nSaved {run_dir / 'scores.json'}")
     return 0
 

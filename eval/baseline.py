@@ -2,13 +2,14 @@
 
 Run from the project root (after `python -m eval.download`):
     python -m eval.baseline --show-prompt              free: print exactly what Claude will be sent
-    python -m eval.baseline --live --confirm           real calls on the 12 comparison datasets: COSTS MONEY
+    python -m eval.baseline --live --confirm           real calls on 22 files (12 datasets + 10 fault copies): COSTS MONEY
     python -m eval.baseline --live --confirm --only titanic
 
 "Claude as a data analyst with Python": the file is placed in Claude's sandbox, where it can run pandas and
 scikit-learn, and Claude is asked for the same parts Strata's report has (what is worth knowing, the target and
 problem type, hypotheses, models). Like Strata it starts blind: no target given, and nothing about the answer keys
-or any planted problem. Same model, effort and server-side fallback as Strata's analysis calls. Results go to
+or any planted problem. It also gets the 10 fault copies, so problem detection is measured on both sides with the
+same rules. Same model, effort and server-side fallback as Strata's analysis calls. Results go to
 eval/runs/<when>-baseline/ (not committed): one <slug>.md report each, and baseline.json with time, tokens and cost.
 """
 
@@ -22,6 +23,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from eval import download as dl
+from eval import run as R
 
 EVAL_DIR = Path(__file__).resolve().parent
 RUNS_DIR = EVAL_DIR / "runs"
@@ -66,6 +68,13 @@ USER_PROMPT = "Here is my data file, {name}. Please analyse it and write the rep
 
 def comparison_datasets() -> list[dict]:
     return [d for d in dl.load_manifest() if d["comparison"]]
+
+
+def baseline_uploads(only: set[str] | None = None) -> list:
+    """The 12 comparison datasets and the 10 fault copies: the same files, by the same paths, as the Strata run."""
+    compared = {d["slug"] for d in comparison_datasets()}
+    items = [u for u in R.uploads() if (u.group == "clean" and u.name in compared) or u.group == "fault"]
+    return [u for u in items if not only or u.name in only]
 
 
 def price_usd(model: str, input_tokens: int, output_tokens: int) -> float:
@@ -138,21 +147,26 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--show-prompt", action="store_true", help="print the prompts and the files; free")
     parser.add_argument("--live", action="store_true", help="real Claude calls (needs --confirm): costs money")
     parser.add_argument("--confirm", action="store_true", help="confirms a --live run may spend money")
-    parser.add_argument("--only", nargs="+", help="only these comparison datasets (slugs)")
+    parser.add_argument("--only", nargs="+", help="only these names (comparison slugs or fault names)")
     args = parser.parse_args(argv)
 
-    datasets = [d for d in comparison_datasets() if not args.only or d["slug"] in args.only]
+    datasets = baseline_uploads(set(args.only) if args.only else None)
     if not datasets:
-        print("Nothing to run: --only names no comparison dataset")
+        print("Nothing to run: --only names no comparison dataset or fault copy")
         return 1
     if args.show_prompt or not args.live:
         print(f"SYSTEM PROMPT\n{SYSTEM_PROMPT}\n\nUSER MESSAGE\n{USER_PROMPT.format(name='<file name>')}\n")
         print(f"Model {MODEL}, effort {EFFORT}, tool {CODE_TOOL['type']}; datasets: "
-              + ", ".join(d["slug"] for d in datasets))
+              + ", ".join(d.name for d in datasets))
         return 0 if args.show_prompt else 1
     if not args.confirm:
-        print(f"A live baseline makes real Claude calls on {len(datasets)} datasets (roughly $0.30-0.60 each). "
+        print(f"A live baseline makes real Claude calls on {len(datasets)} files (roughly $0.15-0.40 each). "
               "Add --confirm to run it.")
+        return 1
+
+    missing = [d.path.name for d in datasets if not d.path.exists()]
+    if missing:  # checked before any call, so nothing is spent on a half run
+        print("Missing data files: " + ", ".join(missing) + ". Run python -m eval.download and python -m eval.faults")
         return 1
 
     import anthropic
@@ -165,16 +179,16 @@ def main(argv: list[str] | None = None) -> int:
     run = {"started": datetime.now(timezone.utc).isoformat(timespec="seconds"), "model": MODEL, "effort": EFFORT,
            "tool": CODE_TOOL["type"], "system_prompt": SYSTEM_PROMPT, "results": []}
     for d in datasets:
-        path = dl.prepare(d, offline=True)
+        path = d.path
         try:
             result = analyse(client, path)
         except anthropic.APIError as error:  # one failed dataset never stops the others
             result = {"status": "failed", "error": str(error)[:300], "cost_usd": 0.0}
-        (run_dir / f"{d['slug']}.md").write_text(result.pop("report", ""), encoding="utf-8")
-        run["results"].append({"slug": d["slug"], "file": path.name, **result})
+        (run_dir / f"{d.name}.md").write_text(result.pop("report", ""), encoding="utf-8")
+        run["results"].append({"slug": d.name, "group": d.group, "file": path.name, **result})
         (run_dir / "baseline.json").write_text(json.dumps(run, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
         verdict = "PASS" if result["status"] == "done" else "FAIL"
-        print(f"{verdict}  {d['slug']:<22} {result['status']:<10} {result.get('seconds', 0):>6} s  "
+        print(f"{verdict}  {d.name:<30} {result['status']:<10} {result.get('seconds', 0):>6} s  "
               f"${result['cost_usd']:.3f}  {result.get('code_runs', 0)} code runs")
 
     total = round(sum(r["cost_usd"] for r in run["results"]), 4)

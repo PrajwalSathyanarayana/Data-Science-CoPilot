@@ -110,3 +110,33 @@ def test_names_are_compared_the_way_strata_tidies_them():
         {"tool_name": "missing_value_analyzer", "success": True, **report_names}]}
     key = {"rows": 891, "missing": [{"column": "Age", "count": 177, "pct": 19.87}]}
     assert S.reading_score(key, analysis)["missing_match"] == 1
+
+
+# --- Claude's reports ---
+
+CLAUDE_REPORT = """## Target and problem type
+The column to predict is **Survived**, so this is **binary classification**.
+
+## What is worth knowing
+
+**Cabin is mostly empty.** 687 of 891 missing (77.1%).
+
+**Fare is skewed** (skewness 4.79).
+
+## Hypotheses to test
+1. Women survived more often.
+2. Class mattered.
+"""
+
+
+def test_a_markdown_report_splits_into_paragraphs_and_list_lines():
+    texts = [i["text"] for i in S.markdown_items(CLAUDE_REPORT)]
+    assert "1. Women survived more often." in texts and "2. Class mattered." in texts
+    assert any(t.startswith("**Cabin is mostly empty.**") for t in texts)
+    assert not any(t.startswith("##") for t in texts)  # headings are not statements
+
+
+def test_claude_s_target_and_problem_type_are_read_from_its_section():
+    key = {"target": {"column": "Survived"}, "problem": "classification"}
+    assert S.claude_target(S.target_section(CLAUDE_REPORT), key) == (True, True)
+    assert S.claude_target("Predict Pclass, a regression or a classification", key) == (False, False)  # two types
