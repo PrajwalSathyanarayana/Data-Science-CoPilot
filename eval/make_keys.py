@@ -4,7 +4,8 @@ Run from the project root, after `python -m eval.download`:
     python -m eval.make_keys                  every dataset
     python -m eval.make_keys adult iris       only these
 
-Writes eval/answer_keys/<slug>.json (committed: counts, column names and class shares, never rows).
+Writes eval/answer_keys/<slug>.json (kept local like the data: anyone can remake them exactly; eval/README.md
+explains them). They hold counts, column names and class shares, never rows.
 Everything is computed by pandas with the fixed rules in eval/key_rules.yaml, reading each file the way its own
 documentation describes. Strata's code is never used here, so its reading and thresholds are checked, not copied.
 """

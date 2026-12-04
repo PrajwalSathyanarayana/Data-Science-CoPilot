@@ -158,7 +158,7 @@ datasets:
     target: class
     problem: classification
     comparison: false
-    quirks: [150 rows, clean: a sanity check]
+    quirks: [150 rows, "clean - a sanity check"]
 
   - slug: penguins
     name: Palmer Penguins
@@ -189,7 +189,7 @@ datasets:
     target: label
     problem: classification
     comparison: false
-    quirks: [mostly free text, tab-separated (saved as .csv: Strata takes csv, xlsx and xls)]
+    quirks: [mostly free text, "tab-separated (saved as .csv, since Strata takes csv, xlsx and xls)"]
 
   # --- Regression ---
 

@@ -150,3 +150,9 @@ def test_a_missing_manual_download_says_where_to_put_it(tmp_path):
              "manual": "Save it as eval/data/Titanic-Dataset.csv"}
     with pytest.raises(dl.DatasetError, match="eval/data/Titanic-Dataset.csv"):
         dl.prepare(entry, data_dir=tmp_path)
+
+
+def test_every_quirk_is_plain_text():
+    # A colon or comma inside an unquoted list item quietly turns it into something else in YAML
+    for d in dl.load_manifest():
+        assert all(isinstance(q, str) for q in d["quirks"]), d["slug"]
