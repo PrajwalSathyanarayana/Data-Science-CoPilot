@@ -1,0 +1,111 @@
+{
+  "slug": "beijing-pm25",
+  "name": "Beijing PM2.5",
+  "file": "PRSA_data_2010.1.1-2014.12.31.csv",
+  "file_sha256": "4127f868775e31b3956522adc0ec75af8937dde6a3896e8beed3a376c6d27f1c",
+  "expect": "analysed",
+  "rules": {
+    "missing_pct_over": 5.0,
+    "correlation_abs_over": 0.9,
+    "skew_abs_over": 2.0,
+    "minority_share_under": 0.15,
+    "id_min_rows": 20,
+    "must_find_per_kind": 5,
+    "skew_min_distinct": 10
+  },
+  "rows": 43824,
+  "columns": 13,
+  "column_names": [
+    "No",
+    "year",
+    "month",
+    "day",
+    "hour",
+    "pm2.5",
+    "DEWP",
+    "TEMP",
+    "PRES",
+    "cbwd",
+    "Iws",
+    "Is",
+    "Ir"
+  ],
+  "target": {
+    "column": "pm2.5",
+    "problem": "regression",
+    "missing": 2067,
+    "mean": 98.6132,
+    "median": 72.0,
+    "min": 0.0,
+    "max": 994.0,
+    "skew": 1.802
+  },
+  "missing": [
+    {
+      "column": "pm2.5",
+      "count": 2067,
+      "pct": 4.72
+    }
+  ],
+  "code_columns": [],
+  "id_columns": [
+    "No"
+  ],
+  "correlations": [],
+  "skewed": [
+    {
+      "column": "Is",
+      "skew": 19.484
+    },
+    {
+      "column": "Ir",
+      "skew": 11.662
+    },
+    {
+      "column": "Iws",
+      "skew": 4.298
+    }
+  ],
+  "must_find": [
+    {
+      "id": "skew-1",
+      "kind": "skew",
+      "columns": [
+        "Is"
+      ],
+      "statement": "Is has a long tail (skew 19.484)",
+      "value": 19.484,
+      "source": "rule:skew_abs_over"
+    },
+    {
+      "id": "skew-2",
+      "kind": "skew",
+      "columns": [
+        "Ir"
+      ],
+      "statement": "Ir has a long tail (skew 11.662)",
+      "value": 11.662,
+      "source": "rule:skew_abs_over"
+    },
+    {
+      "id": "skew-3",
+      "kind": "skew",
+      "columns": [
+        "Iws"
+      ],
+      "statement": "Iws has a long tail (skew 4.298)",
+      "value": 4.298,
+      "source": "rule:skew_abs_over"
+    },
+    {
+      "id": "id-4",
+      "kind": "id",
+      "columns": [
+        "No"
+      ],
+      "statement": "No is a row identifier, not a predictor",
+      "value": null,
+      "source": "rule:id_min_rows"
+    }
+  ]
+}

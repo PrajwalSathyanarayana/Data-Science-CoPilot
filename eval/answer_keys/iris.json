@@ -1,0 +1,62 @@
+{
+  "slug": "iris",
+  "name": "Iris",
+  "file": "iris.csv",
+  "file_sha256": "92cae857cae978e0c25156265facc2300806cf37eb8700be094228b374f5188c",
+  "expect": "analysed",
+  "rules": {
+    "missing_pct_over": 5.0,
+    "correlation_abs_over": 0.9,
+    "skew_abs_over": 2.0,
+    "minority_share_under": 0.15,
+    "id_min_rows": 20,
+    "must_find_per_kind": 5,
+    "skew_min_distinct": 10
+  },
+  "rows": 150,
+  "columns": 5,
+  "column_names": [
+    "sepal_length",
+    "sepal_width",
+    "petal_length",
+    "petal_width",
+    "class"
+  ],
+  "target": {
+    "column": "class",
+    "problem": "classification",
+    "missing": 0,
+    "classes": {
+      "Iris-setosa": 0.3333,
+      "Iris-versicolor": 0.3333,
+      "Iris-virginica": 0.3333
+    },
+    "minority_share": 0.3333
+  },
+  "missing": [],
+  "code_columns": [],
+  "id_columns": [],
+  "correlations": [
+    {
+      "columns": [
+        "petal_length",
+        "petal_width"
+      ],
+      "r": 0.9628
+    }
+  ],
+  "skewed": [],
+  "must_find": [
+    {
+      "id": "correlation-1",
+      "kind": "correlation",
+      "columns": [
+        "petal_length",
+        "petal_width"
+      ],
+      "statement": "petal_length and petal_width move together (r = 0.9628)",
+      "value": 0.9628,
+      "source": "rule:correlation_abs_over"
+    }
+  ]
+}

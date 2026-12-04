@@ -1,0 +1,102 @@
+{
+  "slug": "energy-efficiency",
+  "name": "Energy Efficiency",
+  "file": "ENB2012_data.xlsx",
+  "file_sha256": "0089fcffc1415e41e2ff63730cca5280efe54fc43d722dfde1b0aaa808e35dc4",
+  "expect": "analysed",
+  "rules": {
+    "missing_pct_over": 5.0,
+    "correlation_abs_over": 0.9,
+    "skew_abs_over": 2.0,
+    "minority_share_under": 0.15,
+    "id_min_rows": 20,
+    "must_find_per_kind": 5,
+    "skew_min_distinct": 10
+  },
+  "rows": 768,
+  "columns": 10,
+  "column_names": [
+    "X1",
+    "X2",
+    "X3",
+    "X4",
+    "X5",
+    "X6",
+    "X7",
+    "X8",
+    "Y1",
+    "Y2"
+  ],
+  "target": {
+    "column": "Y1",
+    "problem": "regression",
+    "missing": 0,
+    "mean": 22.3072,
+    "median": 18.95,
+    "min": 6.01,
+    "max": 43.1,
+    "skew": 0.36
+  },
+  "missing": [],
+  "code_columns": [],
+  "id_columns": [],
+  "correlations": [
+    {
+      "columns": [
+        "X1",
+        "X2"
+      ],
+      "r": -0.9919
+    },
+    {
+      "columns": [
+        "Y1",
+        "Y2"
+      ],
+      "r": 0.9759
+    },
+    {
+      "columns": [
+        "X4",
+        "X5"
+      ],
+      "r": -0.9725
+    }
+  ],
+  "skewed": [],
+  "must_find": [
+    {
+      "id": "correlation-1",
+      "kind": "correlation",
+      "columns": [
+        "X1",
+        "X2"
+      ],
+      "statement": "X1 and X2 move together (r = -0.9919)",
+      "value": -0.9919,
+      "source": "rule:correlation_abs_over"
+    },
+    {
+      "id": "correlation-2",
+      "kind": "correlation",
+      "columns": [
+        "Y1",
+        "Y2"
+      ],
+      "statement": "Y1 and Y2 move together (r = 0.9759)",
+      "value": 0.9759,
+      "source": "rule:correlation_abs_over"
+    },
+    {
+      "id": "correlation-3",
+      "kind": "correlation",
+      "columns": [
+        "X4",
+        "X5"
+      ],
+      "statement": "X4 and X5 move together (r = -0.9725)",
+      "value": -0.9725,
+      "source": "rule:correlation_abs_over"
+    }
+  ]
+}

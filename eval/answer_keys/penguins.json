@@ -1,0 +1,71 @@
+{
+  "slug": "penguins",
+  "name": "Palmer Penguins",
+  "file": "penguins.csv",
+  "file_sha256": "f204db2c753b0937caac3cb35258562c14f073e4bbc76be24b4c51ce22767a93",
+  "expect": "analysed",
+  "rules": {
+    "missing_pct_over": 5.0,
+    "correlation_abs_over": 0.9,
+    "skew_abs_over": 2.0,
+    "minority_share_under": 0.15,
+    "id_min_rows": 20,
+    "must_find_per_kind": 5,
+    "skew_min_distinct": 10
+  },
+  "rows": 344,
+  "columns": 8,
+  "column_names": [
+    "species",
+    "island",
+    "bill_length_mm",
+    "bill_depth_mm",
+    "flipper_length_mm",
+    "body_mass_g",
+    "sex",
+    "year"
+  ],
+  "target": {
+    "column": "species",
+    "problem": "classification",
+    "missing": 0,
+    "classes": {
+      "Adelie": 0.4419,
+      "Gentoo": 0.3605,
+      "Chinstrap": 0.1977
+    },
+    "minority_share": 0.1977
+  },
+  "missing": [
+    {
+      "column": "sex",
+      "count": 11,
+      "pct": 3.2
+    },
+    {
+      "column": "bill_length_mm",
+      "count": 2,
+      "pct": 0.58
+    },
+    {
+      "column": "bill_depth_mm",
+      "count": 2,
+      "pct": 0.58
+    },
+    {
+      "column": "flipper_length_mm",
+      "count": 2,
+      "pct": 0.58
+    },
+    {
+      "column": "body_mass_g",
+      "count": 2,
+      "pct": 0.58
+    }
+  ],
+  "code_columns": [],
+  "id_columns": [],
+  "correlations": [],
+  "skewed": [],
+  "must_find": []
+}

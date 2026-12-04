@@ -1,0 +1,363 @@
+{
+  "slug": "breast-cancer",
+  "name": "Breast Cancer Wisconsin (Diagnostic)",
+  "file": "breast-cancer.csv",
+  "file_sha256": "1beebcb6fe65e01dc93a1aafd43bee201723dc5bbd2479e5f7ed8c634e788202",
+  "expect": "analysed",
+  "rules": {
+    "missing_pct_over": 5.0,
+    "correlation_abs_over": 0.9,
+    "skew_abs_over": 2.0,
+    "minority_share_under": 0.15,
+    "id_min_rows": 20,
+    "must_find_per_kind": 5,
+    "skew_min_distinct": 10
+  },
+  "rows": 569,
+  "columns": 32,
+  "column_names": [
+    "id",
+    "diagnosis",
+    "radius_mean",
+    "texture_mean",
+    "perimeter_mean",
+    "area_mean",
+    "smoothness_mean",
+    "compactness_mean",
+    "concavity_mean",
+    "concave_points_mean",
+    "symmetry_mean",
+    "fractal_dimension_mean",
+    "radius_se",
+    "texture_se",
+    "perimeter_se",
+    "area_se",
+    "smoothness_se",
+    "compactness_se",
+    "concavity_se",
+    "concave_points_se",
+    "symmetry_se",
+    "fractal_dimension_se",
+    "radius_worst",
+    "texture_worst",
+    "perimeter_worst",
+    "area_worst",
+    "smoothness_worst",
+    "compactness_worst",
+    "concavity_worst",
+    "concave_points_worst",
+    "symmetry_worst",
+    "fractal_dimension_worst"
+  ],
+  "target": {
+    "column": "diagnosis",
+    "problem": "classification",
+    "missing": 0,
+    "classes": {
+      "B": 0.6274,
+      "M": 0.3726
+    },
+    "minority_share": 0.3726
+  },
+  "missing": [],
+  "code_columns": [],
+  "id_columns": [
+    "id"
+  ],
+  "correlations": [
+    {
+      "columns": [
+        "radius_mean",
+        "perimeter_mean"
+      ],
+      "r": 0.9979
+    },
+    {
+      "columns": [
+        "radius_worst",
+        "perimeter_worst"
+      ],
+      "r": 0.9937
+    },
+    {
+      "columns": [
+        "radius_mean",
+        "area_mean"
+      ],
+      "r": 0.9874
+    },
+    {
+      "columns": [
+        "perimeter_mean",
+        "area_mean"
+      ],
+      "r": 0.9865
+    },
+    {
+      "columns": [
+        "radius_worst",
+        "area_worst"
+      ],
+      "r": 0.984
+    },
+    {
+      "columns": [
+        "perimeter_worst",
+        "area_worst"
+      ],
+      "r": 0.9776
+    },
+    {
+      "columns": [
+        "radius_se",
+        "perimeter_se"
+      ],
+      "r": 0.9728
+    },
+    {
+      "columns": [
+        "perimeter_mean",
+        "perimeter_worst"
+      ],
+      "r": 0.9704
+    },
+    {
+      "columns": [
+        "radius_mean",
+        "radius_worst"
+      ],
+      "r": 0.9695
+    },
+    {
+      "columns": [
+        "perimeter_mean",
+        "radius_worst"
+      ],
+      "r": 0.9695
+    },
+    {
+      "columns": [
+        "radius_mean",
+        "perimeter_worst"
+      ],
+      "r": 0.9651
+    },
+    {
+      "columns": [
+        "area_mean",
+        "radius_worst"
+      ],
+      "r": 0.9627
+    },
+    {
+      "columns": [
+        "area_mean",
+        "area_worst"
+      ],
+      "r": 0.9592
+    },
+    {
+      "columns": [
+        "area_mean",
+        "perimeter_worst"
+      ],
+      "r": 0.9591
+    },
+    {
+      "columns": [
+        "radius_se",
+        "area_se"
+      ],
+      "r": 0.9518
+    },
+    {
+      "columns": [
+        "perimeter_mean",
+        "area_worst"
+      ],
+      "r": 0.9415
+    },
+    {
+      "columns": [
+        "radius_mean",
+        "area_worst"
+      ],
+      "r": 0.9411
+    },
+    {
+      "columns": [
+        "perimeter_se",
+        "area_se"
+      ],
+      "r": 0.9377
+    },
+    {
+      "columns": [
+        "concavity_mean",
+        "concave_points_mean"
+      ],
+      "r": 0.9214
+    },
+    {
+      "columns": [
+        "texture_mean",
+        "texture_worst"
+      ],
+      "r": 0.912
+    },
+    {
+      "columns": [
+        "concave_points_mean",
+        "concave_points_worst"
+      ],
+      "r": 0.9102
+    }
+  ],
+  "skewed": [
+    {
+      "column": "area_se",
+      "skew": 5.447
+    },
+    {
+      "column": "concavity_se",
+      "skew": 5.11
+    },
+    {
+      "column": "fractal_dimension_se",
+      "skew": 3.924
+    },
+    {
+      "column": "perimeter_se",
+      "skew": 3.444
+    },
+    {
+      "column": "radius_se",
+      "skew": 3.089
+    },
+    {
+      "column": "smoothness_se",
+      "skew": 2.314
+    },
+    {
+      "column": "symmetry_se",
+      "skew": 2.195
+    }
+  ],
+  "must_find": [
+    {
+      "id": "correlation-1",
+      "kind": "correlation",
+      "columns": [
+        "radius_mean",
+        "perimeter_mean"
+      ],
+      "statement": "radius_mean and perimeter_mean move together (r = 0.9979)",
+      "value": 0.9979,
+      "source": "rule:correlation_abs_over"
+    },
+    {
+      "id": "correlation-2",
+      "kind": "correlation",
+      "columns": [
+        "radius_worst",
+        "perimeter_worst"
+      ],
+      "statement": "radius_worst and perimeter_worst move together (r = 0.9937)",
+      "value": 0.9937,
+      "source": "rule:correlation_abs_over"
+    },
+    {
+      "id": "correlation-3",
+      "kind": "correlation",
+      "columns": [
+        "radius_mean",
+        "area_mean"
+      ],
+      "statement": "radius_mean and area_mean move together (r = 0.9874)",
+      "value": 0.9874,
+      "source": "rule:correlation_abs_over"
+    },
+    {
+      "id": "correlation-4",
+      "kind": "correlation",
+      "columns": [
+        "perimeter_mean",
+        "area_mean"
+      ],
+      "statement": "perimeter_mean and area_mean move together (r = 0.9865)",
+      "value": 0.9865,
+      "source": "rule:correlation_abs_over"
+    },
+    {
+      "id": "correlation-5",
+      "kind": "correlation",
+      "columns": [
+        "radius_worst",
+        "area_worst"
+      ],
+      "statement": "radius_worst and area_worst move together (r = 0.984)",
+      "value": 0.984,
+      "source": "rule:correlation_abs_over"
+    },
+    {
+      "id": "skew-6",
+      "kind": "skew",
+      "columns": [
+        "area_se"
+      ],
+      "statement": "area_se has a long tail (skew 5.447)",
+      "value": 5.447,
+      "source": "rule:skew_abs_over"
+    },
+    {
+      "id": "skew-7",
+      "kind": "skew",
+      "columns": [
+        "concavity_se"
+      ],
+      "statement": "concavity_se has a long tail (skew 5.11)",
+      "value": 5.11,
+      "source": "rule:skew_abs_over"
+    },
+    {
+      "id": "skew-8",
+      "kind": "skew",
+      "columns": [
+        "fractal_dimension_se"
+      ],
+      "statement": "fractal_dimension_se has a long tail (skew 3.924)",
+      "value": 3.924,
+      "source": "rule:skew_abs_over"
+    },
+    {
+      "id": "skew-9",
+      "kind": "skew",
+      "columns": [
+        "perimeter_se"
+      ],
+      "statement": "perimeter_se has a long tail (skew 3.444)",
+      "value": 3.444,
+      "source": "rule:skew_abs_over"
+    },
+    {
+      "id": "skew-10",
+      "kind": "skew",
+      "columns": [
+        "radius_se"
+      ],
+      "statement": "radius_se has a long tail (skew 3.089)",
+      "value": 3.089,
+      "source": "rule:skew_abs_over"
+    },
+    {
+      "id": "id-11",
+      "kind": "id",
+      "columns": [
+        "id"
+      ],
+      "statement": "id is a row identifier, not a predictor",
+      "value": null,
+      "source": "rule:id_min_rows"
+    }
+  ]
+}

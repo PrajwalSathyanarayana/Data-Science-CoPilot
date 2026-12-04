@@ -1,0 +1,235 @@
+{
+  "slug": "diabetes-130",
+  "name": "Diabetes 130-US Hospitals",
+  "file": "diabetic_data.csv",
+  "file_sha256": "0689e7ec031237dc63031b938805c48377748761a3b26acab621567afa24df97",
+  "expect": "analysed",
+  "rules": {
+    "missing_pct_over": 5.0,
+    "correlation_abs_over": 0.9,
+    "skew_abs_over": 2.0,
+    "minority_share_under": 0.15,
+    "id_min_rows": 20,
+    "must_find_per_kind": 5,
+    "skew_min_distinct": 10
+  },
+  "rows": 101766,
+  "columns": 50,
+  "column_names": [
+    "encounter_id",
+    "patient_nbr",
+    "race",
+    "gender",
+    "age",
+    "weight",
+    "admission_type_id",
+    "discharge_disposition_id",
+    "admission_source_id",
+    "time_in_hospital",
+    "payer_code",
+    "medical_specialty",
+    "num_lab_procedures",
+    "num_procedures",
+    "num_medications",
+    "number_outpatient",
+    "number_emergency",
+    "number_inpatient",
+    "diag_1",
+    "diag_2",
+    "diag_3",
+    "number_diagnoses",
+    "max_glu_serum",
+    "A1Cresult",
+    "metformin",
+    "repaglinide",
+    "nateglinide",
+    "chlorpropamide",
+    "glimepiride",
+    "acetohexamide",
+    "glipizide",
+    "glyburide",
+    "tolbutamide",
+    "pioglitazone",
+    "rosiglitazone",
+    "acarbose",
+    "miglitol",
+    "troglitazone",
+    "tolazamide",
+    "examide",
+    "citoglipton",
+    "insulin",
+    "glyburide-metformin",
+    "glipizide-metformin",
+    "glimepiride-pioglitazone",
+    "metformin-rosiglitazone",
+    "metformin-pioglitazone",
+    "change",
+    "diabetesMed",
+    "readmitted"
+  ],
+  "target": {
+    "column": "readmitted",
+    "problem": "classification",
+    "missing": 0,
+    "classes": {
+      "NO": 0.5391,
+      ">30": 0.3493,
+      "<30": 0.1116
+    },
+    "minority_share": 0.1116
+  },
+  "missing": [
+    {
+      "column": "weight",
+      "count": 98569,
+      "pct": 96.86
+    },
+    {
+      "column": "medical_specialty",
+      "count": 49949,
+      "pct": 49.08
+    },
+    {
+      "column": "payer_code",
+      "count": 40256,
+      "pct": 39.56
+    },
+    {
+      "column": "race",
+      "count": 2273,
+      "pct": 2.23
+    },
+    {
+      "column": "diag_3",
+      "count": 1423,
+      "pct": 1.4
+    },
+    {
+      "column": "diag_2",
+      "count": 358,
+      "pct": 0.35
+    },
+    {
+      "column": "diag_1",
+      "count": 21,
+      "pct": 0.02
+    }
+  ],
+  "code_columns": [
+    "admission_type_id",
+    "discharge_disposition_id",
+    "admission_source_id"
+  ],
+  "id_columns": [
+    "encounter_id"
+  ],
+  "correlations": [],
+  "skewed": [
+    {
+      "column": "number_emergency",
+      "skew": 22.856
+    },
+    {
+      "column": "number_outpatient",
+      "skew": 8.833
+    },
+    {
+      "column": "number_inpatient",
+      "skew": 3.614
+    }
+  ],
+  "must_find": [
+    {
+      "id": "missing-1",
+      "kind": "missing",
+      "columns": [
+        "weight"
+      ],
+      "statement": "weight is 96.86% missing",
+      "value": 96.86,
+      "source": "rule:missing_pct_over"
+    },
+    {
+      "id": "missing-2",
+      "kind": "missing",
+      "columns": [
+        "medical_specialty"
+      ],
+      "statement": "medical_specialty is 49.08% missing",
+      "value": 49.08,
+      "source": "rule:missing_pct_over"
+    },
+    {
+      "id": "missing-3",
+      "kind": "missing",
+      "columns": [
+        "payer_code"
+      ],
+      "statement": "payer_code is 39.56% missing",
+      "value": 39.56,
+      "source": "rule:missing_pct_over"
+    },
+    {
+      "id": "skew-4",
+      "kind": "skew",
+      "columns": [
+        "number_emergency"
+      ],
+      "statement": "number_emergency has a long tail (skew 22.856)",
+      "value": 22.856,
+      "source": "rule:skew_abs_over"
+    },
+    {
+      "id": "skew-5",
+      "kind": "skew",
+      "columns": [
+        "number_outpatient"
+      ],
+      "statement": "number_outpatient has a long tail (skew 8.833)",
+      "value": 8.833,
+      "source": "rule:skew_abs_over"
+    },
+    {
+      "id": "skew-6",
+      "kind": "skew",
+      "columns": [
+        "number_inpatient"
+      ],
+      "statement": "number_inpatient has a long tail (skew 3.614)",
+      "value": 3.614,
+      "source": "rule:skew_abs_over"
+    },
+    {
+      "id": "imbalance-7",
+      "kind": "imbalance",
+      "columns": [
+        "readmitted"
+      ],
+      "statement": "the rarest readmitted class is 11.2% of rows",
+      "value": 0.1116,
+      "source": "rule:minority_share_under"
+    },
+    {
+      "id": "id-8",
+      "kind": "id",
+      "columns": [
+        "encounter_id"
+      ],
+      "statement": "encounter_id is a row identifier, not a predictor",
+      "value": null,
+      "source": "rule:id_min_rows"
+    },
+    {
+      "id": "placeholder_missing-9",
+      "kind": "placeholder_missing",
+      "columns": [
+        "weight",
+        "payer_code",
+        "medical_specialty"
+      ],
+      "statement": "? marks missing values",
+      "value": "weight: 98569, payer_code: 40256, medical_specialty: 49949",
+      "source": "https://archive.ics.uci.edu/dataset/296/diabetes+130-us+hospitals+for+years+1999-2008"
+    }
+  ]
+}

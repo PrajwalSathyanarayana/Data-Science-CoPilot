@@ -1,0 +1,154 @@
+{
+  "slug": "automobile",
+  "name": "Automobile",
+  "file": "automobile.csv",
+  "file_sha256": "e77bf1e6284a1ef6e411332cbd811fa304609c8667f6d4ce8dedc6f792f9a15c",
+  "expect": "analysed",
+  "rules": {
+    "missing_pct_over": 5.0,
+    "correlation_abs_over": 0.9,
+    "skew_abs_over": 2.0,
+    "minority_share_under": 0.15,
+    "id_min_rows": 20,
+    "must_find_per_kind": 5,
+    "skew_min_distinct": 10
+  },
+  "rows": 205,
+  "columns": 26,
+  "column_names": [
+    "symboling",
+    "normalized-losses",
+    "make",
+    "fuel-type",
+    "aspiration",
+    "num-of-doors",
+    "body-style",
+    "drive-wheels",
+    "engine-location",
+    "wheel-base",
+    "length",
+    "width",
+    "height",
+    "curb-weight",
+    "engine-type",
+    "num-of-cylinders",
+    "engine-size",
+    "fuel-system",
+    "bore",
+    "stroke",
+    "compression-ratio",
+    "horsepower",
+    "peak-rpm",
+    "city-mpg",
+    "highway-mpg",
+    "price"
+  ],
+  "target": {
+    "column": "price",
+    "problem": "regression",
+    "missing": 4,
+    "mean": 13207.1294,
+    "median": 10295.0,
+    "min": 5118.0,
+    "max": 45400.0,
+    "skew": 1.81
+  },
+  "missing": [
+    {
+      "column": "normalized-losses",
+      "count": 41,
+      "pct": 20.0
+    },
+    {
+      "column": "bore",
+      "count": 4,
+      "pct": 1.95
+    },
+    {
+      "column": "stroke",
+      "count": 4,
+      "pct": 1.95
+    },
+    {
+      "column": "price",
+      "count": 4,
+      "pct": 1.95
+    },
+    {
+      "column": "num-of-doors",
+      "count": 2,
+      "pct": 0.98
+    },
+    {
+      "column": "horsepower",
+      "count": 2,
+      "pct": 0.98
+    },
+    {
+      "column": "peak-rpm",
+      "count": 2,
+      "pct": 0.98
+    }
+  ],
+  "code_columns": [],
+  "id_columns": [],
+  "correlations": [
+    {
+      "columns": [
+        "city-mpg",
+        "highway-mpg"
+      ],
+      "r": 0.9713
+    }
+  ],
+  "skewed": [
+    {
+      "column": "compression-ratio",
+      "skew": 2.611
+    }
+  ],
+  "must_find": [
+    {
+      "id": "missing-1",
+      "kind": "missing",
+      "columns": [
+        "normalized-losses"
+      ],
+      "statement": "normalized-losses is 20.0% missing",
+      "value": 20.0,
+      "source": "rule:missing_pct_over"
+    },
+    {
+      "id": "correlation-2",
+      "kind": "correlation",
+      "columns": [
+        "city-mpg",
+        "highway-mpg"
+      ],
+      "statement": "city-mpg and highway-mpg move together (r = 0.9713)",
+      "value": 0.9713,
+      "source": "rule:correlation_abs_over"
+    },
+    {
+      "id": "skew-3",
+      "kind": "skew",
+      "columns": [
+        "compression-ratio"
+      ],
+      "statement": "compression-ratio has a long tail (skew 2.611)",
+      "value": 2.611,
+      "source": "rule:skew_abs_over"
+    },
+    {
+      "id": "placeholder_missing-4",
+      "kind": "placeholder_missing",
+      "columns": [
+        "normalized-losses",
+        "price"
+      ],
+      "statement": "? marks missing values",
+      "value": "normalized-losses: 41, price: 4",
+      "source": "https://archive.ics.uci.edu/dataset/10/automobile"
+    }
+  ]
+}

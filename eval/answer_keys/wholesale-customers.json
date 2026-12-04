@@ -1,0 +1,130 @@
+{
+  "slug": "wholesale-customers",
+  "name": "Wholesale Customers",
+  "file": "Wholesale customers data.csv",
+  "file_sha256": "c3d018c643565b85cee733c4a2ac76dd76e080e857cb23f0ccfcc2e15a6c17ef",
+  "expect": "analysed",
+  "rules": {
+    "missing_pct_over": 5.0,
+    "correlation_abs_over": 0.9,
+    "skew_abs_over": 2.0,
+    "minority_share_under": 0.15,
+    "id_min_rows": 20,
+    "must_find_per_kind": 5,
+    "skew_min_distinct": 10
+  },
+  "rows": 440,
+  "columns": 8,
+  "column_names": [
+    "Channel",
+    "Region",
+    "Fresh",
+    "Milk",
+    "Grocery",
+    "Frozen",
+    "Detergents_Paper",
+    "Delicassen"
+  ],
+  "target": null,
+  "missing": [],
+  "code_columns": [],
+  "id_columns": [],
+  "correlations": [
+    {
+      "columns": [
+        "Grocery",
+        "Detergents_Paper"
+      ],
+      "r": 0.9246
+    }
+  ],
+  "skewed": [
+    {
+      "column": "Delicassen",
+      "skew": 11.152
+    },
+    {
+      "column": "Frozen",
+      "skew": 5.908
+    },
+    {
+      "column": "Milk",
+      "skew": 4.054
+    },
+    {
+      "column": "Detergents_Paper",
+      "skew": 3.632
+    },
+    {
+      "column": "Grocery",
+      "skew": 3.587
+    },
+    {
+      "column": "Fresh",
+      "skew": 2.561
+    }
+  ],
+  "must_find": [
+    {
+      "id": "correlation-1",
+      "kind": "correlation",
+      "columns": [
+        "Grocery",
+        "Detergents_Paper"
+      ],
+      "statement": "Grocery and Detergents_Paper move together (r = 0.9246)",
+      "value": 0.9246,
+      "source": "rule:correlation_abs_over"
+    },
+    {
+      "id": "skew-2",
+      "kind": "skew",
+      "columns": [
+        "Delicassen"
+      ],
+      "statement": "Delicassen has a long tail (skew 11.152)",
+      "value": 11.152,
+      "source": "rule:skew_abs_over"
+    },
+    {
+      "id": "skew-3",
+      "kind": "skew",
+      "columns": [
+        "Frozen"
+      ],
+      "statement": "Frozen has a long tail (skew 5.908)",
+      "value": 5.908,
+      "source": "rule:skew_abs_over"
+    },
+    {
+      "id": "skew-4",
+      "kind": "skew",
+      "columns": [
+        "Milk"
+      ],
+      "statement": "Milk has a long tail (skew 4.054)",
+      "value": 4.054,
+      "source": "rule:skew_abs_over"
+    },
+    {
+      "id": "skew-5",
+      "kind": "skew",
+      "columns": [
+        "Detergents_Paper"
+      ],
+      "statement": "Detergents_Paper has a long tail (skew 3.632)",
+      "value": 3.632,
+      "source": "rule:skew_abs_over"
+    },
+    {
+      "id": "skew-6",
+      "kind": "skew",
+      "columns": [
+        "Grocery"
+      ],
+      "statement": "Grocery has a long tail (skew 3.587)",
+      "value": 3.587,
+      "source": "rule:skew_abs_over"
+    }
+  ]
+}

@@ -1,0 +1,110 @@
+{
+  "slug": "absenteeism",
+  "name": "Absenteeism at Work",
+  "file": "Absenteeism_at_work.csv",
+  "file_sha256": "41930631aa5b14f91fde29ae595cefad2beac464ddf837bf8150487e40038320",
+  "expect": "analysed",
+  "rules": {
+    "missing_pct_over": 5.0,
+    "correlation_abs_over": 0.9,
+    "skew_abs_over": 2.0,
+    "minority_share_under": 0.15,
+    "id_min_rows": 20,
+    "must_find_per_kind": 5,
+    "skew_min_distinct": 10
+  },
+  "rows": 740,
+  "columns": 21,
+  "column_names": [
+    "ID",
+    "Reason for absence",
+    "Month of absence",
+    "Day of the week",
+    "Seasons",
+    "Transportation expense",
+    "Distance from Residence to Work",
+    "Service time",
+    "Age",
+    "Work load Average/day ",
+    "Hit target",
+    "Disciplinary failure",
+    "Education",
+    "Son",
+    "Social drinker",
+    "Social smoker",
+    "Pet",
+    "Weight",
+    "Height",
+    "Body mass index",
+    "Absenteeism time in hours"
+  ],
+  "target": {
+    "column": "Absenteeism time in hours",
+    "problem": "regression",
+    "missing": 0,
+    "mean": 6.9243,
+    "median": 3.0,
+    "min": 0.0,
+    "max": 120.0,
+    "skew": 5.721
+  },
+  "missing": [],
+  "code_columns": [
+    "ID",
+    "Reason for absence",
+    "Month of absence"
+  ],
+  "id_columns": [],
+  "correlations": [
+    {
+      "columns": [
+        "Weight",
+        "Body mass index"
+      ],
+      "r": 0.9041
+    }
+  ],
+  "skewed": [
+    {
+      "column": "Absenteeism time in hours",
+      "skew": 5.721
+    },
+    {
+      "column": "Height",
+      "skew": 2.566
+    }
+  ],
+  "must_find": [
+    {
+      "id": "correlation-1",
+      "kind": "correlation",
+      "columns": [
+        "Weight",
+        "Body mass index"
+      ],
+      "statement": "Weight and Body mass index move together (r = 0.9041)",
+      "value": 0.9041,
+      "source": "rule:correlation_abs_over"
+    },
+    {
+      "id": "skew-2",
+      "kind": "skew",
+      "columns": [
+        "Absenteeism time in hours"
+      ],
+      "statement": "Absenteeism time in hours has a long tail (skew 5.721)",
+      "value": 5.721,
+      "source": "rule:skew_abs_over"
+    },
+    {
+      "id": "skew-3",
+      "kind": "skew",
+      "columns": [
+        "Height"
+      ],
+      "statement": "Height has a long tail (skew 2.566)",
+      "value": 2.566,
+      "source": "rule:skew_abs_over"
+    }
+  ]
+}

@@ -1,0 +1,945 @@
+{
+  "slug": "communities-crime",
+  "name": "Communities and Crime",
+  "file": "communities-crime.csv",
+  "file_sha256": "15f582e2e723371ebd7ecad6b025522fd38dbdbd3fe72e3f380cd78368569958",
+  "expect": "analysed",
+  "rules": {
+    "missing_pct_over": 5.0,
+    "correlation_abs_over": 0.9,
+    "skew_abs_over": 2.0,
+    "minority_share_under": 0.15,
+    "id_min_rows": 20,
+    "must_find_per_kind": 5,
+    "skew_min_distinct": 10
+  },
+  "rows": 1994,
+  "columns": 128,
+  "column_names": [
+    "state",
+    "county",
+    "community",
+    "communityname",
+    "fold",
+    "population",
+    "householdsize",
+    "racepctblack",
+    "racePctWhite",
+    "racePctAsian",
+    "racePctHisp",
+    "agePct12t21",
+    "agePct12t29",
+    "agePct16t24",
+    "agePct65up",
+    "numbUrban",
+    "pctUrban",
+    "medIncome",
+    "pctWWage",
+    "pctWFarmSelf",
+    "pctWInvInc",
+    "pctWSocSec",
+    "pctWPubAsst",
+    "pctWRetire",
+    "medFamInc",
+    "perCapInc",
+    "whitePerCap",
+    "blackPerCap",
+    "indianPerCap",
+    "AsianPerCap",
+    "OtherPerCap",
+    "HispPerCap",
+    "NumUnderPov",
+    "PctPopUnderPov",
+    "PctLess9thGrade",
+    "PctNotHSGrad",
+    "PctBSorMore",
+    "PctUnemployed",
+    "PctEmploy",
+    "PctEmplManu",
+    "PctEmplProfServ",
+    "PctOccupManu",
+    "PctOccupMgmtProf",
+    "MalePctDivorce",
+    "MalePctNevMarr",
+    "FemalePctDiv",
+    "TotalPctDiv",
+    "PersPerFam",
+    "PctFam2Par",
+    "PctKids2Par",
+    "PctYoungKids2Par",
+    "PctTeen2Par",
+    "PctWorkMomYoungKids",
+    "PctWorkMom",
+    "NumIlleg",
+    "PctIlleg",
+    "NumImmig",
+    "PctImmigRecent",
+    "PctImmigRec5",
+    "PctImmigRec8",
+    "PctImmigRec10",
+    "PctRecentImmig",
+    "PctRecImmig5",
+    "PctRecImmig8",
+    "PctRecImmig10",
+    "PctSpeakEnglOnly",
+    "PctNotSpeakEnglWell",
+    "PctLargHouseFam",
+    "PctLargHouseOccup",
+    "PersPerOccupHous",
+    "PersPerOwnOccHous",
+    "PersPerRentOccHous",
+    "PctPersOwnOccup",
+    "PctPersDenseHous",
+    "PctHousLess3BR",
+    "MedNumBR",
+    "HousVacant",
+    "PctHousOccup",
+    "PctHousOwnOcc",
+    "PctVacantBoarded",
+    "PctVacMore6Mos",
+    "MedYrHousBuilt",
+    "PctHousNoPhone",
+    "PctWOFullPlumb",
+    "OwnOccLowQuart",
+    "OwnOccMedVal",
+    "OwnOccHiQuart",
+    "RentLowQ",
+    "RentMedian",
+    "RentHighQ",
+    "MedRent",
+    "MedRentPctHousInc",
+    "MedOwnCostPctInc",
+    "MedOwnCostPctIncNoMtg",
+    "NumInShelters",
+    "NumStreet",
+    "PctForeignBorn",
+    "PctBornSameState",
+    "PctSameHouse85",
+    "PctSameCity85",
+    "PctSameState85",
+    "LemasSwornFT",
+    "LemasSwFTPerPop",
+    "LemasSwFTFieldOps",
+    "LemasSwFTFieldPerPop",
+    "LemasTotalReq",
+    "LemasTotReqPerPop",
+    "PolicReqPerOffic",
+    "PolicPerPop",
+    "RacialMatchCommPol",
+    "PctPolicWhite",
+    "PctPolicBlack",
+    "PctPolicHisp",
+    "PctPolicAsian",
+    "PctPolicMinor",
+    "OfficAssgnDrugUnits",
+    "NumKindsDrugsSeiz",
+    "PolicAveOTWorked",
+    "LandArea",
+    "PopDens",
+    "PctUsePubTrans",
+    "PolicCars",
+    "PolicOperBudg",
+    "LemasPctPolicOnPatr",
+    "LemasGangUnitDeploy",
+    "LemasPctOfficDrugUn",
+    "PolicBudgPerPop",
+    "ViolentCrimesPerPop"
+  ],
+  "target": {
+    "column": "ViolentCrimesPerPop",
+    "problem": "regression",
+    "missing": 0,
+    "mean": 0.238,
+    "median": 0.15,
+    "min": 0.0,
+    "max": 1.0,
+    "skew": 1.523
+  },
+  "missing": [
+    {
+      "column": "LemasSwornFT",
+      "count": 1675,
+      "pct": 84.0
+    },
+    {
+      "column": "LemasSwFTPerPop",
+      "count": 1675,
+      "pct": 84.0
+    },
+    {
+      "column": "LemasSwFTFieldOps",
+      "count": 1675,
+      "pct": 84.0
+    },
+    {
+      "column": "LemasSwFTFieldPerPop",
+      "count": 1675,
+      "pct": 84.0
+    },
+    {
+      "column": "LemasTotalReq",
+      "count": 1675,
+      "pct": 84.0
+    },
+    {
+      "column": "LemasTotReqPerPop",
+      "count": 1675,
+      "pct": 84.0
+    },
+    {
+      "column": "PolicReqPerOffic",
+      "count": 1675,
+      "pct": 84.0
+    },
+    {
+      "column": "PolicPerPop",
+      "count": 1675,
+      "pct": 84.0
+    },
+    {
+      "column": "RacialMatchCommPol",
+      "count": 1675,
+      "pct": 84.0
+    },
+    {
+      "column": "PctPolicWhite",
+      "count": 1675,
+      "pct": 84.0
+    },
+    {
+      "column": "PctPolicBlack",
+      "count": 1675,
+      "pct": 84.0
+    },
+    {
+      "column": "PctPolicHisp",
+      "count": 1675,
+      "pct": 84.0
+    },
+    {
+      "column": "PctPolicAsian",
+      "count": 1675,
+      "pct": 84.0
+    },
+    {
+      "column": "PctPolicMinor",
+      "count": 1675,
+      "pct": 84.0
+    },
+    {
+      "column": "OfficAssgnDrugUnits",
+      "count": 1675,
+      "pct": 84.0
+    },
+    {
+      "column": "NumKindsDrugsSeiz",
+      "count": 1675,
+      "pct": 84.0
+    },
+    {
+      "column": "PolicAveOTWorked",
+      "count": 1675,
+      "pct": 84.0
+    },
+    {
+      "column": "PolicCars",
+      "count": 1675,
+      "pct": 84.0
+    },
+    {
+      "column": "PolicOperBudg",
+      "count": 1675,
+      "pct": 84.0
+    },
+    {
+      "column": "LemasPctPolicOnPatr",
+      "count": 1675,
+      "pct": 84.0
+    },
+    {
+      "column": "LemasGangUnitDeploy",
+      "count": 1675,
+      "pct": 84.0
+    },
+    {
+      "column": "PolicBudgPerPop",
+      "count": 1675,
+      "pct": 84.0
+    },
+    {
+      "column": "community",
+      "count": 1177,
+      "pct": 59.03
+    },
+    {
+      "column": "county",
+      "count": 1174,
+      "pct": 58.88
+    },
+    {
+      "column": "OtherPerCap",
+      "count": 1,
+      "pct": 0.05
+    }
+  ],
+  "code_columns": [
+    "state",
+    "county",
+    "community",
+    "fold"
+  ],
+  "id_columns": [],
+  "correlations": [
+    {
+      "columns": [
+        "LemasSwFTPerPop",
+        "PolicPerPop"
+      ],
+      "r": 1.0
+    },
+    {
+      "columns": [
+        "PctRecImmig8",
+        "PctRecImmig10"
+      ],
+      "r": 0.9955
+    },
+    {
+      "columns": [
+        "OwnOccLowQuart",
+        "OwnOccMedVal"
+      ],
+      "r": 0.9945
+    },
+    {
+      "columns": [
+        "PctRecImmig5",
+        "PctRecImmig8"
+      ],
+      "r": 0.9934
+    },
+    {
+      "columns": [
+        "population",
+        "numbUrban"
+      ],
+      "r": 0.9931
+    },
+    {
+      "columns": [
+        "OwnOccMedVal",
+        "OwnOccHiQuart"
+      ],
+      "r": 0.9913
+    },
+    {
+      "columns": [
+        "LemasSwornFT",
+        "LemasSwFTFieldOps"
+      ],
+      "r": -0.9908
+    },
+    {
+      "columns": [
+        "PctRecentImmig",
+        "PctRecImmig5"
+      ],
+      "r": 0.989
+    },
+    {
+      "columns": [
+        "RentMedian",
+        "MedRent"
+      ],
+      "r": 0.9886
+    },
+    {
+      "columns": [
+        "PctRecImmig5",
+        "PctRecImmig10"
+      ],
+      "r": 0.9856
+    },
+    {
+      "columns": [
+        "PctFam2Par",
+        "PctKids2Par"
+      ],
+      "r": 0.9854
+    },
+    {
+      "columns": [
+        "PctLargHouseFam",
+        "PctLargHouseOccup"
+      ],
+      "r": 0.9844
+    },
+    {
+      "columns": [
+        "FemalePctDiv",
+        "TotalPctDiv"
+      ],
+      "r": 0.9832
+    },
+    {
+      "columns": [
+        "PctPersOwnOccup",
+        "PctHousOwnOcc"
+      ],
+      "r": 0.9819
+    },
+    {
+      "columns": [
+        "RentMedian",
+        "RentHighQ"
+      ],
+      "r": 0.9818
+    },
+    {
+      "columns": [
+        "PctRecentImmig",
+        "PctRecImmig8"
+      ],
+      "r": 0.978
+    },
+    {
+      "columns": [
+        "medIncome",
+        "medFamInc"
+      ],
+      "r": 0.9776
+    },
+    {
+      "columns": [
+        "RentHighQ",
+        "MedRent"
+      ],
+      "r": 0.9772
+    },
+    {
+      "columns": [
+        "OwnOccLowQuart",
+        "OwnOccHiQuart"
+      ],
+      "r": 0.9762
+    },
+    {
+      "columns": [
+        "MalePctDivorce",
+        "TotalPctDiv"
+      ],
+      "r": 0.9757
+    },
+    {
+      "columns": [
+        "perCapInc",
+        "whitePerCap"
+      ],
+      "r": 0.9702
+    },
+    {
+      "columns": [
+        "PctRecentImmig",
+        "PctRecImmig10"
+      ],
+      "r": 0.9665
+    },
+    {
+      "columns": [
+        "LemasSwFTPerPop",
+        "LemasSwFTFieldPerPop"
+      ],
+      "r": 0.9654
+    },
+    {
+      "columns": [
+        "LemasSwFTFieldPerPop",
+        "PolicPerPop"
+      ],
+      "r": 0.9652
+    },
+    {
+      "columns": [
+        "RentLowQ",
+        "RentMedian"
+      ],
+      "r": 0.9643
+    },
+    {
+      "columns": [
+        "LemasSwornFT",
+        "PolicOperBudg"
+      ],
+      "r": 0.9621
+    },
+    {
+      "columns": [
+        "PctRecImmig10",
+        "PctForeignBorn"
+      ],
+      "r": 0.9552
+    },
+    {
+      "columns": [
+        "PctBSorMore",
+        "PctOccupMgmtProf"
+      ],
+      "r": 0.9528
+    },
+    {
+      "columns": [
+        "RentLowQ",
+        "MedRent"
+      ],
+      "r": 0.95
+    },
+    {
+      "columns": [
+        "population",
+        "NumUnderPov"
+      ],
+      "r": 0.9476
+    },
+    {
+      "columns": [
+        "PctRecImmig8",
+        "PctForeignBorn"
+      ],
+      "r": 0.946
+    },
+    {
+      "columns": [
+        "PctLess9thGrade",
+        "PctNotHSGrad"
+      ],
+      "r": 0.9439
+    },
+    {
+      "columns": [
+        "agePct65up",
+        "pctWSocSec"
+      ],
+      "r": 0.9418
+    },
+    {
+      "columns": [
+        "PctImmigRec8",
+        "PctImmigRec10"
+      ],
+      "r": 0.9411
+    },
+    {
+      "columns": [
+        "LemasSwFTFieldOps",
+        "PolicOperBudg"
+      ],
+      "r": -0.9407
+    },
+    {
+      "columns": [
+        "NumUnderPov",
+        "NumIlleg"
+      ],
+      "r": 0.9406
+    },
+    {
+      "columns": [
+        "PctSpeakEnglOnly",
+        "PctNotSpeakEnglWell"
+      ],
+      "r": -0.9394
+    },
+    {
+      "columns": [
+        "medFamInc",
+        "perCapInc"
+      ],
+      "r": 0.938
+    },
+    {
+      "columns": [
+        "PctImmigRec5",
+        "PctImmigRec8"
+      ],
+      "r": 0.9369
+    },
+    {
+      "columns": [
+        "numbUrban",
+        "NumUnderPov"
+      ],
+      "r": 0.9361
+    },
+    {
+      "columns": [
+        "PctFam2Par",
+        "PctYoungKids2Par"
+      ],
+      "r": 0.9356
+    },
+    {
+      "columns": [
+        "agePct12t29",
+        "agePct16t24"
+      ],
+      "r": 0.9337
+    },
+    {
+      "columns": [
+        "PctKids2Par",
+        "PctYoungKids2Par"
+      ],
+      "r": 0.9312
+    },
+    {
+      "columns": [
+        "RentLowQ",
+        "RentHighQ"
+      ],
+      "r": 0.9311
+    },
+    {
+      "columns": [
+        "PctRecImmig5",
+        "PctForeignBorn"
+      ],
+      "r": 0.9296
+    },
+    {
+      "columns": [
+        "PersPerFam",
+        "PersPerOccupHous"
+      ],
+      "r": 0.9287
+    },
+    {
+      "columns": [
+        "MalePctDivorce",
+        "FemalePctDiv"
+      ],
+      "r": 0.9224
+    },
+    {
+      "columns": [
+        "OwnOccLowQuart",
+        "RentHighQ"
+      ],
+      "r": 0.9206
+    },
+    {
+      "columns": [
+        "PersPerOccupHous",
+        "PersPerOwnOccHous"
+      ],
+      "r": 0.9205
+    },
+    {
+      "columns": [
+        "PctFam2Par",
+        "PctTeen2Par"
+      ],
+      "r": 0.917
+    }
+  ],
+  "skewed": [
+    {
+      "column": "NumImmig",
+      "skew": 7.472
+    },
+    {
+      "column": "NumStreet",
+      "skew": 7.02
+    },
+    {
+      "column": "NumInShelters",
+      "skew": 6.74
+    },
+    {
+      "column": "NumIlleg",
+      "skew": 6.273
+    },
+    {
+      "column": "LandArea",
+      "skew": 5.708
+    },
+    {
+      "column": "OfficAssgnDrugUnits",
+      "skew": 5.32
+    },
+    {
+      "column": "NumUnderPov",
+      "skew": 5.181
+    },
+    {
+      "column": "population",
+      "skew": 5.064
+    },
+    {
+      "column": "LemasSwFTFieldOps",
+      "skew": -5.052
+    },
+    {
+      "column": "numbUrban",
+      "skew": 4.84
+    },
+    {
+      "column": "LemasSwornFT",
+      "skew": 4.7
+    },
+    {
+      "column": "HousVacant",
+      "skew": 4.294
+    },
+    {
+      "column": "PolicOperBudg",
+      "skew": 4.153
+    },
+    {
+      "column": "LemasTotalReq",
+      "skew": 3.49
+    },
+    {
+      "column": "PolicBudgPerPop",
+      "skew": 3.223
+    },
+    {
+      "column": "LemasSwFTPerPop",
+      "skew": 2.953
+    },
+    {
+      "column": "PolicPerPop",
+      "skew": 2.952
+    },
+    {
+      "column": "racePctAsian",
+      "skew": 2.604
+    },
+    {
+      "column": "PctNotSpeakEnglWell",
+      "skew": 2.604
+    },
+    {
+      "column": "PctPolicAsian",
+      "skew": 2.568
+    },
+    {
+      "column": "LemasPctOfficDrugUn",
+      "skew": 2.554
+    },
+    {
+      "column": "LemasTotReqPerPop",
+      "skew": 2.544
+    },
+    {
+      "column": "LemasSwFTFieldPerPop",
+      "skew": 2.533
+    },
+    {
+      "column": "PctPolicHisp",
+      "skew": 2.482
+    },
+    {
+      "column": "racePctHisp",
+      "skew": 2.416
+    },
+    {
+      "column": "agePct16t24",
+      "skew": 2.374
+    },
+    {
+      "column": "PctPersDenseHous",
+      "skew": 2.336
+    },
+    {
+      "column": "PctLargHouseOccup",
+      "skew": 2.335
+    },
+    {
+      "column": "PolicCars",
+      "skew": 2.272
+    },
+    {
+      "column": "PctUsePubTrans",
+      "skew": 2.225
+    },
+    {
+      "column": "PctLargHouseFam",
+      "skew": 2.097
+    },
+    {
+      "column": "indianPerCap",
+      "skew": 2.08
+    }
+  ],
+  "must_find": [
+    {
+      "id": "missing-1",
+      "kind": "missing",
+      "columns": [
+        "LemasSwornFT"
+      ],
+      "statement": "LemasSwornFT is 84.0% missing",
+      "value": 84.0,
+      "source": "rule:missing_pct_over"
+    },
+    {
+      "id": "missing-2",
+      "kind": "missing",
+      "columns": [
+        "LemasSwFTPerPop"
+      ],
+      "statement": "LemasSwFTPerPop is 84.0% missing",
+      "value": 84.0,
+      "source": "rule:missing_pct_over"
+    },
+    {
+      "id": "missing-3",
+      "kind": "missing",
+      "columns": [
+        "LemasSwFTFieldOps"
+      ],
+      "statement": "LemasSwFTFieldOps is 84.0% missing",
+      "value": 84.0,
+      "source": "rule:missing_pct_over"
+    },
+    {
+      "id": "missing-4",
+      "kind": "missing",
+      "columns": [
+        "LemasSwFTFieldPerPop"
+      ],
+      "statement": "LemasSwFTFieldPerPop is 84.0% missing",
+      "value": 84.0,
+      "source": "rule:missing_pct_over"
+    },
+    {
+      "id": "missing-5",
+      "kind": "missing",
+      "columns": [
+        "LemasTotalReq"
+      ],
+      "statement": "LemasTotalReq is 84.0% missing",
+      "value": 84.0,
+      "source": "rule:missing_pct_over"
+    },
+    {
+      "id": "correlation-6",
+      "kind": "correlation",
+      "columns": [
+        "LemasSwFTPerPop",
+        "PolicPerPop"
+      ],
+      "statement": "LemasSwFTPerPop and PolicPerPop move together (r = 1.0)",
+      "value": 1.0,
+      "source": "rule:correlation_abs_over"
+    },
+    {
+      "id": "correlation-7",
+      "kind": "correlation",
+      "columns": [
+        "PctRecImmig8",
+        "PctRecImmig10"
+      ],
+      "statement": "PctRecImmig8 and PctRecImmig10 move together (r = 0.9955)",
+      "value": 0.9955,
+      "source": "rule:correlation_abs_over"
+    },
+    {
+      "id": "correlation-8",
+      "kind": "correlation",
+      "columns": [
+        "OwnOccLowQuart",
+        "OwnOccMedVal"
+      ],
+      "statement": "OwnOccLowQuart and OwnOccMedVal move together (r = 0.9945)",
+      "value": 0.9945,
+      "source": "rule:correlation_abs_over"
+    },
+    {
+      "id": "correlation-9",
+      "kind": "correlation",
+      "columns": [
+        "PctRecImmig5",
+        "PctRecImmig8"
+      ],
+      "statement": "PctRecImmig5 and PctRecImmig8 move together (r = 0.9934)",
+      "value": 0.9934,
+      "source": "rule:correlation_abs_over"
+    },
+    {
+      "id": "correlation-10",
+      "kind": "correlation",
+      "columns": [
+        "population",
+        "numbUrban"
+      ],
+      "statement": "population and numbUrban move together (r = 0.9931)",
+      "value": 0.9931,
+      "source": "rule:correlation_abs_over"
+    },
+    {
+      "id": "skew-11",
+      "kind": "skew",
+      "columns": [
+        "NumImmig"
+      ],
+      "statement": "NumImmig has a long tail (skew 7.472)",
+      "value": 7.472,
+      "source": "rule:skew_abs_over"
+    },
+    {
+      "id": "skew-12",
+      "kind": "skew",
+      "columns": [
+        "NumStreet"
+      ],
+      "statement": "NumStreet has a long tail (skew 7.02)",
+      "value": 7.02,
+      "source": "rule:skew_abs_over"
+    },
+    {
+      "id": "skew-13",
+      "kind": "skew",
+      "columns": [
+        "NumInShelters"
+      ],
+      "statement": "NumInShelters has a long tail (skew 6.74)",
+      "value": 6.74,
+      "source": "rule:skew_abs_over"
+    },
+    {
+      "id": "skew-14",
+      "kind": "skew",
+      "columns": [
+        "NumIlleg"
+      ],
+      "statement": "NumIlleg has a long tail (skew 6.273)",
+      "value": 6.273,
+      "source": "rule:skew_abs_over"
+    },
+    {
+      "id": "skew-15",
+      "kind": "skew",
+      "columns": [
+        "LandArea"
+      ],
+      "statement": "LandArea has a long tail (skew 5.708)",
+      "value": 5.708,
+      "source": "rule:skew_abs_over"
+    },
+    {
+      "id": "not_predictive-16",
+      "kind": "not_predictive",
+      "columns": [
+        "state",
+        "county",
+        "community",
+        "communityname",
+        "fold"
+      ],
+      "statement": "the first 5 columns are labels, not predictors",
+      "value": "5 label columns",
+      "source": "https://archive.ics.uci.edu/dataset/183/communities+and+crime"
+    }
+  ]
+}

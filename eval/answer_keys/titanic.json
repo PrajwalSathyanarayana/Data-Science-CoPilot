@@ -1,0 +1,123 @@
+{
+  "slug": "titanic",
+  "name": "Titanic",
+  "file": "Titanic-Dataset.csv",
+  "file_sha256": "7d118fef8b6ccf7f81111877bc388536f7b1e498a655e3d649d19aaa010e9f6f",
+  "expect": "analysed",
+  "rules": {
+    "missing_pct_over": 5.0,
+    "correlation_abs_over": 0.9,
+    "skew_abs_over": 2.0,
+    "minority_share_under": 0.15,
+    "id_min_rows": 20,
+    "must_find_per_kind": 5,
+    "skew_min_distinct": 10
+  },
+  "rows": 891,
+  "columns": 12,
+  "column_names": [
+    "PassengerId",
+    "Survived",
+    "Pclass",
+    "Name",
+    "Sex",
+    "Age",
+    "SibSp",
+    "Parch",
+    "Ticket",
+    "Fare",
+    "Cabin",
+    "Embarked"
+  ],
+  "target": {
+    "column": "Survived",
+    "problem": "classification",
+    "missing": 0,
+    "classes": {
+      "0": 0.6162,
+      "1": 0.3838
+    },
+    "minority_share": 0.3838
+  },
+  "missing": [
+    {
+      "column": "Cabin",
+      "count": 687,
+      "pct": 77.1
+    },
+    {
+      "column": "Age",
+      "count": 177,
+      "pct": 19.87
+    },
+    {
+      "column": "Embarked",
+      "count": 2,
+      "pct": 0.22
+    }
+  ],
+  "code_columns": [],
+  "id_columns": [
+    "PassengerId",
+    "Name"
+  ],
+  "correlations": [],
+  "skewed": [
+    {
+      "column": "Fare",
+      "skew": 4.787
+    }
+  ],
+  "must_find": [
+    {
+      "id": "missing-1",
+      "kind": "missing",
+      "columns": [
+        "Cabin"
+      ],
+      "statement": "Cabin is 77.1% missing",
+      "value": 77.1,
+      "source": "rule:missing_pct_over"
+    },
+    {
+      "id": "missing-2",
+      "kind": "missing",
+      "columns": [
+        "Age"
+      ],
+      "statement": "Age is 19.87% missing",
+      "value": 19.87,
+      "source": "rule:missing_pct_over"
+    },
+    {
+      "id": "skew-3",
+      "kind": "skew",
+      "columns": [
+        "Fare"
+      ],
+      "statement": "Fare has a long tail (skew 4.787)",
+      "value": 4.787,
+      "source": "rule:skew_abs_over"
+    },
+    {
+      "id": "id-4",
+      "kind": "id",
+      "columns": [
+        "PassengerId"
+      ],
+      "statement": "PassengerId is a row identifier, not a predictor",
+      "value": null,
+      "source": "rule:id_min_rows"
+    },
+    {
+      "id": "id-5",
+      "kind": "id",
+      "columns": [
+        "Name"
+      ],
+      "statement": "Name is a row identifier, not a predictor",
+      "value": null,
+      "source": "rule:id_min_rows"
+    }
+  ]
+}

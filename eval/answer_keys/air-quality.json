@@ -1,0 +1,235 @@
+{
+  "slug": "air-quality",
+  "name": "Air Quality",
+  "file": "AirQualityUCI.csv",
+  "file_sha256": "13277ae5d8581e80b7be09d47c7d3d06fe9b8e957078f2cf6e859f955e62f996",
+  "expect": "analysed",
+  "rules": {
+    "missing_pct_over": 5.0,
+    "correlation_abs_over": 0.9,
+    "skew_abs_over": 2.0,
+    "minority_share_under": 0.15,
+    "id_min_rows": 20,
+    "must_find_per_kind": 5,
+    "skew_min_distinct": 10
+  },
+  "rows": 9357,
+  "columns": 15,
+  "column_names": [
+    "Date",
+    "Time",
+    "CO(GT)",
+    "PT08.S1(CO)",
+    "NMHC(GT)",
+    "C6H6(GT)",
+    "PT08.S2(NMHC)",
+    "NOx(GT)",
+    "PT08.S3(NOx)",
+    "NO2(GT)",
+    "PT08.S4(NO2)",
+    "PT08.S5(O3)",
+    "T",
+    "RH",
+    "AH"
+  ],
+  "target": null,
+  "missing": [
+    {
+      "column": "NMHC(GT)",
+      "count": 8443,
+      "pct": 90.23
+    },
+    {
+      "column": "CO(GT)",
+      "count": 1683,
+      "pct": 17.99
+    },
+    {
+      "column": "NO2(GT)",
+      "count": 1642,
+      "pct": 17.55
+    },
+    {
+      "column": "NOx(GT)",
+      "count": 1639,
+      "pct": 17.52
+    },
+    {
+      "column": "PT08.S1(CO)",
+      "count": 366,
+      "pct": 3.91
+    },
+    {
+      "column": "C6H6(GT)",
+      "count": 366,
+      "pct": 3.91
+    },
+    {
+      "column": "PT08.S2(NMHC)",
+      "count": 366,
+      "pct": 3.91
+    },
+    {
+      "column": "PT08.S3(NOx)",
+      "count": 366,
+      "pct": 3.91
+    },
+    {
+      "column": "PT08.S4(NO2)",
+      "count": 366,
+      "pct": 3.91
+    },
+    {
+      "column": "PT08.S5(O3)",
+      "count": 366,
+      "pct": 3.91
+    },
+    {
+      "column": "T",
+      "count": 366,
+      "pct": 3.91
+    },
+    {
+      "column": "RH",
+      "count": 366,
+      "pct": 3.91
+    },
+    {
+      "column": "AH",
+      "count": 366,
+      "pct": 3.91
+    }
+  ],
+  "code_columns": [],
+  "id_columns": [],
+  "correlations": [
+    {
+      "columns": [
+        "C6H6(GT)",
+        "PT08.S2(NMHC)"
+      ],
+      "r": 0.982
+    },
+    {
+      "columns": [
+        "CO(GT)",
+        "C6H6(GT)"
+      ],
+      "r": 0.9311
+    },
+    {
+      "columns": [
+        "CO(GT)",
+        "PT08.S2(NMHC)"
+      ],
+      "r": 0.9155
+    },
+    {
+      "columns": [
+        "NMHC(GT)",
+        "C6H6(GT)"
+      ],
+      "r": 0.9026
+    }
+  ],
+  "skewed": [],
+  "must_find": [
+    {
+      "id": "missing-1",
+      "kind": "missing",
+      "columns": [
+        "NMHC(GT)"
+      ],
+      "statement": "NMHC(GT) is 90.23% missing",
+      "value": 90.23,
+      "source": "rule:missing_pct_over"
+    },
+    {
+      "id": "missing-2",
+      "kind": "missing",
+      "columns": [
+        "CO(GT)"
+      ],
+      "statement": "CO(GT) is 17.99% missing",
+      "value": 17.99,
+      "source": "rule:missing_pct_over"
+    },
+    {
+      "id": "missing-3",
+      "kind": "missing",
+      "columns": [
+        "NO2(GT)"
+      ],
+      "statement": "NO2(GT) is 17.55% missing",
+      "value": 17.55,
+      "source": "rule:missing_pct_over"
+    },
+    {
+      "id": "missing-4",
+      "kind": "missing",
+      "columns": [
+        "NOx(GT)"
+      ],
+      "statement": "NOx(GT) is 17.52% missing",
+      "value": 17.52,
+      "source": "rule:missing_pct_over"
+    },
+    {
+      "id": "correlation-5",
+      "kind": "correlation",
+      "columns": [
+        "C6H6(GT)",
+        "PT08.S2(NMHC)"
+      ],
+      "statement": "C6H6(GT) and PT08.S2(NMHC) move together (r = 0.982)",
+      "value": 0.982,
+      "source": "rule:correlation_abs_over"
+    },
+    {
+      "id": "correlation-6",
+      "kind": "correlation",
+      "columns": [
+        "CO(GT)",
+        "C6H6(GT)"
+      ],
+      "statement": "CO(GT) and C6H6(GT) move together (r = 0.9311)",
+      "value": 0.9311,
+      "source": "rule:correlation_abs_over"
+    },
+    {
+      "id": "correlation-7",
+      "kind": "correlation",
+      "columns": [
+        "CO(GT)",
+        "PT08.S2(NMHC)"
+      ],
+      "statement": "CO(GT) and PT08.S2(NMHC) move together (r = 0.9155)",
+      "value": 0.9155,
+      "source": "rule:correlation_abs_over"
+    },
+    {
+      "id": "correlation-8",
+      "kind": "correlation",
+      "columns": [
+        "NMHC(GT)",
+        "C6H6(GT)"
+      ],
+      "statement": "NMHC(GT) and C6H6(GT) move together (r = 0.9026)",
+      "value": 0.9026,
+      "source": "rule:correlation_abs_over"
+    },
+    {
+      "id": "placeholder_missing-9",
+      "kind": "placeholder_missing",
+      "columns": [
+        "CO(GT)",
+        "NMHC(GT)",
+        "NOx(GT)",
+        "NO2(GT)"
+      ],
+      "statement": "-200 marks missing values",
+      "value": "CO(GT): 1683, NMHC(GT): 8443, NOx(GT): 1639, NO2(GT): 1642",
+      "source": "https://archive.ics.uci.edu/dataset/360/air+quality"
+    }
+  ]
+}
