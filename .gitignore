@@ -18,3 +18,10 @@ report_preview.pdf
 
 # Evaluation datasets: downloaded by eval/download.py (licences allow sharing, but the files stay out of git)
 eval/data/
+
+# Evaluation runs: Strata's full results per run (eval/RESULTS.md holds the summary)
+eval/runs/
+
+# Answer keys and run results: rebuilt exactly by the eval scripts (eval/README.md explains them)
+eval/answer_keys/
+eval/runs/
