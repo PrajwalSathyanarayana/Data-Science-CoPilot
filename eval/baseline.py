@@ -153,6 +153,8 @@ def main(argv: list[str] | None = None) -> int:
 
     import anthropic
 
+    import backend.config  # noqa: F401  loads the API key from .env, as Strata does
+
     client = anthropic.Anthropic()
     run_dir = RUNS_DIR / f"{datetime.now().strftime('%Y%m%d-%H%M%S')}-baseline"
     run_dir.mkdir(parents=True)
