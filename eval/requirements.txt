@@ -1,0 +1,3 @@
+# The evaluation judge: install with  pip install -r eval/requirements.txt
+# (not needed by the server or the tests; telemetry is switched off by eval/judge.py)
+deepeval==4.3.7
