@@ -80,6 +80,11 @@ def report_text(content) -> str:
     return "\n\n".join(block.text for block in content if block.type == "text").strip()
 
 
+def code_calls(content) -> int:
+    """How many times Claude ran code in this response (usage has no counter for it, so count the calls)."""
+    return sum(block.type == "server_tool_use" for block in content)
+
+
 def analyse(client, path: Path) -> dict:
     """Upload one file, let Claude analyse it with code execution, and return the report with its costs."""
     start = time.perf_counter()
@@ -106,8 +111,7 @@ def analyse(client, path: Path) -> dict:
             totals["requests"] += 1
             totals["input_tokens"] += input_tokens
             totals["output_tokens"] += usage.output_tokens
-            server = getattr(usage, "server_tool_use", None)
-            totals["code_runs"] += getattr(server, "code_execution_requests", 0) or 0
+            totals["code_runs"] += code_calls(response.content)
             totals["cost_usd"] += price_usd(response.model, input_tokens, usage.output_tokens)
             container = getattr(getattr(response, "container", None), "id", None) or container
 

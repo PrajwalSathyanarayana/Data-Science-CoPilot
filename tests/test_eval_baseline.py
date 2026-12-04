@@ -9,8 +9,9 @@ def message(stop_reason, text="", model=B.MODEL, code_runs=1):
     content = [NS(type="thinking", thinking=""), NS(type="server_tool_use")]
     if text:
         content.append(NS(type="text", text=text))
+    content[1:1] = [NS(type="server_tool_use")] * (code_runs - 1)
     usage = NS(input_tokens=1000, output_tokens=500, cache_creation_input_tokens=0, cache_read_input_tokens=0,
-               server_tool_use=NS(code_execution_requests=code_runs))
+               server_tool_use=NS(web_search_requests=0, web_fetch_requests=0))
     return NS(content=content, stop_reason=stop_reason, model=model, usage=usage, container=NS(id="container-1"))
 
 
